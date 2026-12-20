@@ -2,6 +2,7 @@
  {
   "datum": "2026-12-20",
   "punkter": [
+   "**Match på distans utan turnering:** välj dig själv och en motspelare med konto i X01 eller cricket och tryck *På distans – var sin telefon*; motspelaren går med från sin startsida. (v0.11.0)",
    "**Cricket på distans utan dubbelklick:** pilarna går fram på första trycket – meddelandet att motspelaren hann före kommer inte längre av dina egna kast. (v0.10.2)",
    "**Större cricket:** markeringarna, poängen och knapparna är större, så du ser ställningen från kastlinjen. (v0.10.2)"
   ]

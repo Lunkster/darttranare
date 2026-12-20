@@ -1,8 +1,8 @@
 // Startsidan: fortsätt spel, nästa turneringsmatch, snabbstart, form och senaste spel.
-import { api, varna, esc, fmt, jag, minns, tid } from './lib.js?v=0.10.2';
-import { TYPER } from './spel.js?v=0.10.2';
-import { hamtaTurneringar, minaMatcher, hamtaLive } from './turnering.js?v=0.10.2';
-import { gaMed } from './spela.js?v=0.10.2';
+import { api, varna, esc, fmt, jag, minns, tid } from './lib.js?v=0.11.0';
+import { TYPER } from './spel.js?v=0.11.0';
+import { hamtaTurneringar, minaMatcher, hamtaLive } from './turnering.js?v=0.11.0';
+import { gaMed, liveId } from './spela.js?v=0.11.0';
 
 const VECKODAG = ['söndag', 'måndag', 'tisdag', 'onsdag', 'torsdag', 'fredag', 'lördag'];
 const RUTOR = [
@@ -58,10 +58,10 @@ export async function renderHem(el, alla) {
     el.querySelector('#form').innerHTML = formBit;
 
     // Motspelaren har startat en match på distans som jag är med i
-    const vantande = live.filter((l) => l.tillstand.spelare?.includes(mig.id) && p?.turnering?.match !== l.turnering_match);
+    const vantande = live.filter((l) => l.tillstand.spelare?.includes(mig.id) && liveId(p) !== l.id);
     const liveEl = el.querySelector('#live');
-    liveEl.innerHTML = vantande.map((l) => `<button class="hemkort fortsatt" data-gamed="${l.turnering_match}" type="button">
-      <span class="hk-titel">Gå med i matchen · ${esc(l.tillstand.turnering?.namn ?? '')}</span>
+    liveEl.innerHTML = vantande.map((l) => `<button class="hemkort fortsatt" data-gamed="${l.id}" type="button">
+      <span class="hk-titel">Gå med i matchen · ${esc(l.tillstand.turnering?.namn ?? (TYPER[l.tillstand.typ]?.namn ?? '') + (l.tillstand.inst?.start ? ` ${l.tillstand.inst.start}` : ''))}</span>
       <span class="hk-info">mot ${N(l.tillstand.spelare.find((id) => id !== mig.id))} · på distans</span></button>`).join('');
     liveEl.querySelectorAll('[data-gamed]').forEach((b) => b.onclick = () => gaMed(b.dataset.gamed, mig.id).catch((e) => varna(e.message)));
 

@@ -1,8 +1,8 @@
 // Turneringar: lista, skapa (bara admin), tabell eller utslagsträd, matcher att spela.
 // Matchresultat och tabell räknas i spel.js ur vyn v_turnering_leg – inget lagras.
-import { api, rpc, fraga, varna, esc, fmt, jag, arAdmin, anvandarId, minns, uuid, datum, spelarLank, matchLank } from './lib.js?v=0.10.2';
-import { serieSchema, utslagSchema, lopandeSchema, matchlagen, turneringstabell } from './spel.js?v=0.10.2';
-import { startaTurneringsmatch, startaDistans, gaMed } from './spela.js?v=0.10.2';
+import { api, rpc, fraga, varna, esc, fmt, jag, arAdmin, anvandarId, minns, uuid, datum, spelarLank, matchLank } from './lib.js?v=0.11.0';
+import { serieSchema, utslagSchema, lopandeSchema, matchlagen, turneringstabell } from './spel.js?v=0.11.0';
+import { startaTurneringsmatch, startaDistans, gaMed } from './spela.js?v=0.11.0';
 
 const FORMAT = { serie: 'Serie', utslag: 'Utslag', lopande: 'Löpande serie' };
 const antalSet = (t) => t.installningar?.set ?? 1;
@@ -32,7 +32,7 @@ export async function hamtaTurneringar() {
 
 export const minaMatcher = (t, mig) => t.lagen.filter((m) => m.spelbar && (m.p1 === mig || m.p2 === mig));
 // Matcher som spelas på distans just nu (läget ligger i live_match tills matchen är slut)
-export const hamtaLive = () => api('live_match?select=turnering_match,version,tillstand').catch(() => []);
+export const hamtaLive = () => api('live_match?select=id,turnering_match,version,tillstand').catch(() => []);
 
 // hur = 'har' (en skärm) eller 'distans' (var sin telefon)
 async function starta(t, m, alla, hur) {

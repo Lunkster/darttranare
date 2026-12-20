@@ -1,10 +1,10 @@
 // Starta och spela: X01, cricket och övningar. Pågående spel sparas lokalt efter varje kast,
 // färdiga legs/övningar läggs i offlinekön och skickas med spara_spel.
-import { esc, fmt, proc, minns, fraga as fragaRuta, uuid, write, rpc, api, laggIKo, skickaKo, ko, tid, jag, val } from './lib.js?v=0.10.2';
+import { esc, fmt, proc, minns, fraga as fragaRuta, uuid, write, rpc, api, laggIKo, skickaKo, ko, tid, jag, val } from './lib.js?v=0.11.0';
 import {
   TYPER, besok, fragaDubbel, utgang, kanGaUt, x01Snitt, plan, knappar, ovningSumma, ovningSlut,
   cricketLage, CRICKET, marksText, segText, malText, traff, sdtText, CATCH_MAL, catchPoang, catchSumma,
-} from './spel.js?v=0.10.2';
+} from './spel.js?v=0.11.0';
 
 let app = null;
 let inmatning = '';      // X01: siffror som skrivits in
@@ -20,7 +20,7 @@ document.addEventListener('keydown', (e) => { if (tangent && !e.target.closest?.
 const pagaende = (v) => {
   if (v?.distans) {
     const lagrat = minns('pagaende');
-    if (lagrat?.distans && lagrat.turnering?.match === v.turnering?.match) v.distans.version = lagrat.distans.version;
+    if (lagrat?.distans && liveId(lagrat) === liveId(v)) v.distans.version = lagrat.distans.version;
     v.distans.osynkat = true;
   }
   const r = minns('pagaende', v);
@@ -41,6 +41,10 @@ export function renderStart(el, alla, typFranLank) {
   const namnPa = (ids) => ids.map((id) => alla.find((s) => s.id === id)?.namn ?? '?').join(', ');
 
   const inst = val.inst[val.typ] ?? {};
+  // På distans (v0.11): X01 eller cricket, jag och en motspelare med konto – var och en på sin telefon
+  const mig = jag(alla);
+  const distansMot = ['x01', 'cricket'].includes(val.typ) && val.spelare.length === 2 && mig && val.spelare.includes(mig.id)
+    && val.spelare.every((id) => alla.find((x) => x.id === id)?.anvandare) ? val.spelare.find((id) => id !== mig.id) : null;
   const chip = (s) => { const i = val.spelare.indexOf(s.id);
     return `<button type="button" class="chip${i >= 0 ? ' vald' : ''}" data-spelare="${s.id}">${i >= 0 ? `<b>${i + 1}</b> ` : ''}${esc(s.namn)}${s.anvandare ? '' : ' <span class="gast">gäst</span>'}</button>`; };
   const gaster = aktiva.filter((s) => !s.anvandare && !val.spelare.includes(s.id));
@@ -80,6 +84,8 @@ export function renderStart(el, alla, typFranLank) {
       ${installningar}
       <p class="msg" id="startmsg">${esc(meddelande)}</p>
       <button class="btn primar stor" id="starta" type="button"${val.spelare.length ? '' : ' disabled'}>Starta</button>
+      ${distansMot ? `<button class="btn stor" id="distans" type="button">På distans – var sin telefon</button>
+      <p class="forklaring">${esc(namnPa([distansMot]))} går med från sin startsida och ser kasten medan du spelar.</p>` : ''}
     </div>`;
   meddelande = '';
 
@@ -109,16 +115,22 @@ export function renderStart(el, alla, typFranLank) {
   el.querySelector('#slangpag')?.addEventListener('click', async () => {
     if (await fragaRuta('Avbryta det pågående spelet? Det som inte är färdigspelat sparas inte.', { ok: 'Avbryt spelet', avbryt: 'Behåll', fara: true })) { pagaende(null); renderStart(el, alla); }
   });
-  el.querySelector('#starta').onclick = async () => {
+  const starta = async (distans) => {
     if (p && !(await fragaRuta('Det finns ett pågående spel. Avbryta det och starta ett nytt?', { ok: 'Starta nytt', avbryt: 'Behåll', fara: true }))) return;
     const i = val.inst[val.typ] ?? {};
     const installningar = val.typ === 'x01' ? { start: i.start ?? 501, forst_till: i.forst_till ?? 1 }
       : val.typ === 'cricket' ? { forst_till: i.forst_till ?? 1 }
         : val.typ === 'scoring' ? { mal: String(i.mal ?? 20), pilar: i.pilar ?? 100 }
           : val.typ === 'bobs27' ? { minus: (i.minus ?? 1) === 1 } : {};
-    nyttSpel(val.typ, installningar, val.spelare, Object.fromEntries(alla.map((s) => [s.id, s.namn])));
-    location.hash = '#/spel';
+    const namn = Object.fromEntries(alla.map((s) => [s.id, s.namn]));
+    if (!distans) { nyttSpel(val.typ, installningar, val.spelare, namn); location.hash = '#/spel'; return; }
+    try { await startaDistans(val.typ, installningar, val.spelare, namn, null, mig.id); } catch (e) {
+      pagaende(null);
+      el.querySelector('#startmsg').textContent = /Failed to fetch|NetworkError|nät/i.test(e.message) ? 'Spel på distans kräver nät.' : e.message;
+    }
   };
+  el.querySelector('#starta').onclick = () => starta(false);
+  el.querySelector('#distans')?.addEventListener('click', () => starta(true));
 }
 
 function nyttSpel(typ, inst, spelare, namn, turnering = null) {
@@ -140,32 +152,34 @@ export function startaTurneringsmatch(typ, inst, spelare, namn, turnering) {
 }
 
 // ============================================================ distans
-// Två spelare i samma turneringsmatch, var och en på sin telefon. Läget (samma objekt som pagaende)
+// Två spelare i samma match, var och en på sin telefon – i en turnering eller fristående (v0.11). Läget (samma objekt som pagaende)
 // ligger i live_match med ett versionsnummer. Den som har turen skriver; den andra ser och väntar.
 // Avstämning var 1,5 s – ett besök tar längre tid än så, och det kräver ingen öppen anslutning.
 const LIVE = 1500;
 let synkTimer = null, synkar = false;
+// Matchens nyckel i live_match: turneringsmatchens id, annars matchens eget id (fristående match)
+export const liveId = (s) => s?.turnering?.match ?? s?.match_id ?? null;
 const utanDistans = ({ distans, ...lage }) => lage;   // eslint-disable-line no-unused-vars
 const taEmot = (rad, mig) => minns('pagaende', { ...rad.tillstand, distans: { version: rad.version, mig, osynkat: false } });
 
 export async function startaDistans(typ, inst, spelare, namn, turnering, mig) {
   nyttSpel(typ, inst, spelare, namn, turnering);
   const s = minns('pagaende');
-  const v = await rpc('live_skicka', { tm: turnering.match, ver: 0, lage: s }, true);
-  if (v === null) return gaMed(turnering.match, mig);   // motspelaren hann starta – gå med i den
+  const v = await rpc('live_skicka', { tm: liveId(s), ver: 0, lage: s }, true);
+  if (v === null) return gaMed(liveId(s), mig);   // motspelaren hann starta – gå med i den
   s.distans = { version: v, mig, osynkat: false };
   minns('pagaende', s);
   location.hash = '#/spel';
 }
 export async function gaMed(tm, mig) {
-  const [rad] = await api(`live_match?turnering_match=eq.${tm}&select=version,tillstand`);
+  const [rad] = await api(`live_match?id=eq.${tm}&select=version,tillstand`);
   if (!rad) throw new Error('Matchen är inte startad på distans längre.');
   inmatning = ''; fraga = null;
   taEmot(rad, mig);
   location.hash = '#/spel';
 }
 function avslutaDistans(s) {
-  if (s?.distans) rpc('live_avsluta', { tm: s.turnering.match }).catch(() => {});
+  if (s?.distans) rpc('live_avsluta', { tm: liveId(s) }).catch(() => {});
 }
 
 function startaSynk() {
@@ -180,7 +194,7 @@ async function synkSteg() {
   try {
     if (s.distans.osynkat) {
       const lage = utanDistans(s), skickat = JSON.stringify(lage);
-      const v = await rpc('live_skicka', { tm: s.turnering.match, ver: s.distans.version, lage }, true);
+      const v = await rpc('live_skicka', { tm: liveId(s), ver: s.distans.version, lage }, true);
       if (v !== null) {
         const nu2 = minns('pagaende');
         if (!nu2?.distans) return;
@@ -191,14 +205,14 @@ async function synkSteg() {
       }
       meddelande = 'Motspelaren hann före – ditt senaste kast kom inte med.';
     }
-    const [rad] = await api(`live_match?turnering_match=eq.${s.turnering.match}&select=version,tillstand`);
+    const [rad] = await api(`live_match?id=eq.${liveId(s)}&select=version,tillstand`);
     const nu2 = minns('pagaende');
-    if (!nu2?.distans || nu2.turnering?.match !== s.turnering.match) return;
+    if (!nu2?.distans || liveId(nu2) !== liveId(s)) return;
     if (!rad) {   // avbruten (eller avslutad) av motspelaren
       if (nu2.klar?.match) return;
       minns('pagaende', null);
       app.innerHTML = `<div class="card"><h1>Matchen avbröts</h1><p class="muted">Motspelaren avbröt matchen. Legs som spelats klart är sparade.</p>
-        <p class="rad"><a class="btn primar" href="#/turnering/${s.turnering.id}">Till ${esc(s.turnering.namn)}</a></p></div>`;
+        <p class="rad">${s.turnering ? `<a class="btn primar" href="#/turnering/${s.turnering.id}">Till ${esc(s.turnering.namn)}</a>` : '<a class="btn primar" href="#/">Till startsidan</a>'}</p></div>`;
       document.body.classList.remove('spelar');
       return;
     }
@@ -293,7 +307,7 @@ function slutKnappar(s, angraText, kanAngra = true) {
     <a class="btn primar" href="#/turnering/${s.turnering.id}" id="tillstart">Spara och avsluta</a>
     <button class="btn" id="angra" type="button"${kanAngra ? '' : ' disabled'}>${angraText}</button></p>`;
   return `${sparat}<p class="rad">
-    ${match ? '<a class="btn primar" href="#/" id="tillstart">Spara och avsluta</a><button class="btn" id="igen" type="button">Spela igen</button>'
+    ${match ? `<a class="btn primar" href="#/" id="tillstart">Spara och avsluta</a>${s.distans ? '' : '<button class="btn" id="igen" type="button">Spela igen</button>'}`
     : `<button class="btn primar" id="nasta" type="button">${s.klar.set ? 'Nästa set' : 'Nästa leg'}</button>`}
     <button class="btn" id="angra" type="button"${kanAngra ? '' : ' disabled'}>${angraText}</button></p>`;
 }

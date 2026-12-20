@@ -50,7 +50,8 @@ erDiagram
     smallint spelare2
     uuid fran1 "utslag: tidigare match"
     uuid fran2 }
-  live_match { uuid turnering_match PK
+  live_match { uuid id PK "matchens id – = turnering_match i turneringar"
+    uuid turnering_match UK "null för fristående match (14)"
     jsonb tillstand "pågående leg, samma objekt som appen har lokalt"
     integer version "ökar vid varje skrivning"
     timestamptz andrad
@@ -81,6 +82,7 @@ Var och en har ett eget konto med rollen `dart` i `app_metadata`, kopplat till s
 - **Turneringar (07_turneringar.sql):** deltagare med konto (och admin) ser turneringen, schemat och alla dess matcher (`i_turnering`). Bara admin – `app_metadata.dart_admin` – skapar och tar bort (`skapa_turnering`, `ta_bort_turnering`). Matchresultat och tabell räknas i `spel.js` (`matchlagen`, `turneringstabell`) ur vyn `v_turnering_leg` – inget lagras.
 - **Löpande serie och set (10_lopande.sql):** format `lopande` = två spelare möts i 10, 20 eller 30 matcher i tur och ordning (den som börjar växlar). `installningar.set` = set för att vinna matchen (saknas = inga set), `forst_till` = legs per set. Setställningen räknas i `spel.js` (`setLage`) ur vyn `v_turnering_legvinst` (legsens vinnare i tidsordning) – inget lagras. En löpande serie får skapas av vem som helst med konto som själv är en av de två; den som skapat en turnering får också ta bort den.
 - **Spel på distans (08_distans.sql):** två spelare med konto i samma turneringsmatch, var och en på sin telefon. Läget för det pågående leget ligger tillfälligt i `live_match`; deltagarna i turneringen kan läsa det. Bara matchens två spelare (och admin) skriver, via `live_skicka(tm, ver, lage)`: `ver = 0` startar (nekas om matchen redan är startad), annars måste `ver` vara den senaste versionen – annars svarar funktionen null och appen hämtar motspelarens läge. `live_avsluta(tm)` tar bort raden när matchen är slut eller avbryts. Färdiga legs sparas som vanligt med `spara_spel`.
+- **Distans utan turnering (14_distans_utan_turnering.sql, v0.11):** `live_match.id` är nyckeln – turneringsmatchens id, eller appens `match_id` för en fristående match (då är `turnering_match` null). En fristående match startas av en av två spelare som båda har konto; bara de två (och admin) läser och skriver den (`med_i_live`). Legsen sparas utan `turnering_match` och syns som en vanlig match. Fristående rader som inte ändrats på 12 timmar städas bort när någon startar en ny.
 - **Klubbappen (09_klubb.sql):** `spelare.bdc_id` är ens spelare i Bankeryds dartklubbs app (Supabase-projektet `bdc-statistik`). Var och en sätter sin egen på Min sida. Inget av klubbens data kopieras hit: `klubb.js` läser vyerna `v_turnering_statistik`, `v_ds_spelare` och tabellerna `turnering`, `spelare` direkt i klubbprojektet med klubbappens inloggning (`bdc-session` i localStorage – samma webbadress).
 - **Catch 40 (12_catch40.sql):** utgångarna 61–100, högst 6 pilar per utgång. En rad i `runda` per utgång: `nr` 1–40 (utgången = 60 + nr), `poang` = utgången om man gick ut annars 0, `pilar` = pilar som gick åt (2–6, 6 om man inte gick ut), `checkout`. Poäng 3/2/1/0 för ut på 2, 3, 4–6 pilar eller inte ut räknas i `v_resultat` (som `catchPoang` i `spel.js`). Därför tillåter `runda.pilar` 1–6.
 - **Bob's 27 på minus (v0.10):** `installningar.minus = true` – spelet tar inte slut vid 0. Poängen räknas som förut.

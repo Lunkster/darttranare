@@ -1,6 +1,6 @@
 // Attrapp för Supabase (PostgREST + auth) i minnet – testerna rör aldrig riktiga databasen.
 // Ersätter window.fetch innan appen laddas. Påhittade spelare. Vyerna räknas med samma regler som i SQL.
-import { ovningSumma, traff, mult, nummer, catchSumma } from '../spel.js?v=0.10.2';
+import { ovningSumma, traff, mult, nummer, catchSumma } from '../spel.js?v=0.11.0';
 
 export const KOD = 'kod123';
 export const EPOST = 'anna@exempel.se';
@@ -139,7 +139,7 @@ window.fetch = async (url, init = {}) => {
       pil: () => synliga().flatMap((x) => x.pilar.map((p) => ({ spel_id: x.id, ...p }))),
       turnering: synligaTurneringar, turnering_deltagare: () => db.turnering_deltagare.filter((d) => iTurnering(d.turnering_id)),
       turnering_match: () => db.turnering_match.filter((m) => iTurnering(m.turnering_id)),
-      live_match: () => structuredClone(db.live_match.filter((l) => iTurnering(db.turnering_match.find((m) => m.id === l.turnering_match)?.turnering_id))) }[t]?.() ?? db[t];
+      live_match: () => structuredClone(db.live_match.filter((l) => (l.turnering_match ? iTurnering(db.turnering_match.find((m) => m.id === l.turnering_match)?.turnering_id) : l.tillstand.spelare.includes(jagId())))) }[t]?.() ?? db[t];
     return kalla ? svar(filtrera(kalla, q)) : svar({ message: `okänd ${t}` }, 404);
   }
   db.logg.push(`${m} ${t}`);
@@ -179,19 +179,22 @@ window.fetch = async (url, init = {}) => {
   }
   // Samma regler som dart.live_skicka / live_avsluta: ver 0 startar, annars måste versionen stämma
   if (t === 'rpc/live_skicka') {
+    // turneringsmatch, eller fristående match (14): två spelare med konto, jag är en av dem
     const m = db.turnering_match.find((x) => x.id === body.tm);
-    if (!m || !iTurnering(m.turnering_id) || !body.lage.spelare.includes(jagId())) return svar({ message: 'Ingen behörighet' }, 400);
-    const rad = db.live_match.find((l) => l.turnering_match === body.tm);
+    const rad = db.live_match.find((l) => l.id === body.tm);
+    const spelare = (rad?.tillstand ?? body.lage).spelare;
+    if (m ? !iTurnering(m.turnering_id) : spelare.length !== 2 || !spelare.every((id) => db.spelare.find((x) => x.id === id)?.anvandare)) return svar({ message: 'Ingen behörighet' }, 400);
+    if (!spelare.includes(jagId()) || !body.lage.spelare.includes(jagId())) return svar({ message: 'Bara matchens spelare kan spela på distans' }, 400);
     if (body.ver === 0) {
       if (rad) return svar(null, 200);
-      db.live_match.push({ turnering_match: body.tm, tillstand: structuredClone(body.lage), version: 1, andrad_av: db.inloggad });
+      db.live_match.push({ id: body.tm, turnering_match: m ? body.tm : null, tillstand: structuredClone(body.lage), version: 1, andrad_av: db.inloggad });
       return svar(1, 200);
     }
     if (!rad || rad.version !== body.ver) return svar(null, 200);
     Object.assign(rad, { tillstand: structuredClone(body.lage), version: rad.version + 1, andrad_av: db.inloggad });
     return svar(rad.version, 200);
   }
-  if (t === 'rpc/live_avsluta') { db.live_match = db.live_match.filter((l) => l.turnering_match !== body.tm); return svar(null, 204); }
+  if (t === 'rpc/live_avsluta') { db.live_match = db.live_match.filter((l) => l.id !== body.tm); return svar(null, 204); }
   if (t === 'rpc/ta_bort_spel') {
     if (!farAndra(body.sid)) return svar({ message: 'Ingen behörighet att ta bort spelet' }, 400);
     db.spel = db.spel.filter((s) => s.id !== body.sid); return svar(null, 204);

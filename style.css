@@ -346,3 +346,4 @@ dialog.appdialog p { font-size: 17px; margin: 14px 0 18px; }
 /* Appens namn på inloggningen – rubriken med namnet döljs på små skärmar */
 .appnamn { display: flex; align-items: center; gap: 10px; font-size: 26px; font-weight: 800; margin: 0 0 6px; }
 .appnamn img { width: 40px; height: 40px; }
+#distans { display: block; width: 100%; margin-top: 10px; }

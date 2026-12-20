@@ -1,7 +1,7 @@
 // Hela flödet mot attrappen: inloggning, X01 med bust och utgång, ogiltig poäng, Bob's 27, solocricket med ångra,
 // offline-kö, historik med ta bort och statistik. Kör: tests/attrapp.html?flode – slutar med "fel: 0".
-import { db, KOD, EPOST, klubb } from './attrapp.js?v=0.10.2';
-import { ko, minns } from '../lib.js?v=0.10.2';
+import { db, KOD, EPOST, klubb } from './attrapp.js?v=0.11.0';
+import { ko, minns } from '../lib.js?v=0.11.0';
 
 const ut = document.getElementById('testut');
 let fel = 0;
@@ -149,7 +149,7 @@ try {
   kolla('historik visar snitt', text('#app').includes('snitt'));
   await klick(`[data-tabort="${b.id}"]`); await vanta(300);
   kolla('ta bort eget spel', !db.spel.some((s) => s.id === b.id) && document.querySelectorAll('details.hrad').length === 6);
-  const { rpc } = await import('../lib.js?v=0.10.2');
+  const { rpc } = await import('../lib.js?v=0.11.0');
   let nekad = false; try { await rpc('ta_bort_spel', { sid: 'bo-spel-1' }); } catch { nekad = true; }
   kolla('servern nekar att ta bort Bos spel', nekad && db.spel.some((s) => s.id === 'bo-spel-1'));
   kolla('Annas spel är skapade av Anna', db.spel.filter((s) => s.id !== 'bo-spel-1').every((s) => s.skapad_av === 'u-anna'));
@@ -160,7 +160,7 @@ try {
   kolla('statistiken döljer gäster', !text('#app .val').includes('Cia'), text('#app .val'));
   await klick(knapp('Bo')); await vanta(300);
   { // Bo är inte admin: han ser bara spel han själv var med i
-    const { api } = await import('../lib.js?v=0.10.2'), fore = db.inloggad;
+    const { api } = await import('../lib.js?v=0.11.0'), fore = db.inloggad;
     db.inloggad = 'u-bo'; const bos = await api('v_resultat?select=spel_id,spelare_id'); db.inloggad = fore;
     kolla('vanlig spelare ser bara sina egna spel', bos.length > 0 && bos.every((r) => db.spel.find((x) => x.id === r.spel_id)?.spelare.some((p) => p.spelare_id === 2)), String(bos.length));
   }
@@ -250,7 +250,7 @@ try {
   await poang(180); await vanta(300);
   kolla('Annas kast skickat', live().tillstand.leg.rundor.some((x) => x.spelare_id === 1 && x.poang === 180) && !live().tillstand.distans, `v${live().version}`);
   kolla('nu väntar Anna på Bo', text('.vantar').includes('Väntar på Bo') && !$('#angra').disabled);
-  // Två ändringar i rad från samma telefon (som pilarna i cricket) får inte krocka med varandra (v0.10.2)
+  // Två ändringar i rad från samma telefon (som pilarna i cricket) får inte krocka med varandra (v0.11.0)
   const fore = live().version;
   await klick('#angra'); await vanta(300);
   kolla('ändring efter eget kast går fram direkt', live().version === fore + 1 && live().tillstand.leg.rundor.every((x) => x.poang !== 180)
@@ -270,6 +270,37 @@ try {
   kolla('konflikt: motspelarens läge vinner', live().tillstand.leg.rundor.every((x) => x.poang !== 60) && JSON.parse(localStorage.getItem('dart-pagaende')).distans.version === live().version);
   db.live_match = []; await vanta(1800);
   kolla('motspelaren avbröt', text('h1') === 'Matchen avbröts' && !localStorage.getItem('dart-pagaende'), text('h1'));
+
+  // Fristående match på distans (v0.11): cricket Anna mot Bo från startsidan, utan turnering
+  const valFore = minns('val'), gast = db.spelare.find((x) => !x.anvandare);
+  minns('val', { typ: 'cricket', spelare: [1, gast.id], inst: {} }); await ga('#/'); await ga('#/ny/cricket');
+  kolla('fristående distans: inte med gäst', !!$('#starta') && !$('#distans'));
+  minns('val', { typ: 'cricket', spelare: [1, 2], inst: {} }); await ga('#/'); await ga('#/ny/cricket');
+  await klick('#distans'); await vanta(400);
+  const fri = () => db.live_match.find((l) => !l.turnering_match);
+  const lokal = () => JSON.parse(localStorage.getItem('dart-pagaende'));
+  kolla('fristående distans startad', location.hash === '#/spel' && db.live_match.length === 1 && fri()?.id === lokal()?.match_id
+    && !lokal().turnering && text('.spelhuvud').includes('på distans'), JSON.stringify(db.live_match.map((l) => [l.id, l.turnering_match])));
+  const boPilar = () => { const l = fri(); const r = l.tillstand.leg.pilar.filter((x) => x.spelare_id === 2).length / 3 + 1;
+    for (let nr = 1; nr <= 3; nr++) l.tillstand.leg.pilar.push({ spelare_id: 2, runda: r, nr, mal: null, segment: 'M' }); l.version++; };
+  const annaRunda = async (seg) => { for (const x of seg) { await klick(`[data-seg="${x}"]`); await vanta(250); } };
+  await annaRunda(['T20', 'T19', 'T18']);
+  kolla('tre pilar i rad går fram', fri().tillstand.leg.pilar.length === 3 && !text('#app').includes('hann före') && text('.vantar').includes('Väntar på Bo'),
+    `${fri().tillstand.leg.pilar.length} pilar ${text('.msg')}`);
+  // Gå med från startsidan
+  localStorage.removeItem('dart-pagaende'); await ga('#/'); await vanta(300);
+  kolla('startsidan: gå med i fristående match', text('#live').includes('Gå med i matchen · Cricket') && text('#live').includes('mot Bo'), text('#live'));
+  await klick('#live [data-gamed]'); await vanta(300);
+  boPilar(); await vanta(1800);
+  kolla('Annas tur efter Bo', !!$('[data-seg]') && text('.tur-text').startsWith('Anna'), text('.tur-text'));
+  await annaRunda(['T17', 'T16', 'T15']); boPilar(); await vanta(1800);
+  await annaRunda(['D25', 'S25']); await vanta(300);
+  const sparad = db.spel.find((x) => x.match_id === fri()?.id);
+  kolla('fristående distans: leget sparat utan turnering', !!sparad && sparad.turnering_match === null && sparad.spelare.length === 2 && text('h1') === 'Anna vann leget!'
+    && !knapp('Spela igen'), JSON.stringify(sparad && { tm: sparad.turnering_match, sp: sparad.spelare.length }) + ' ' + text('h1'));
+  await klick(knapp('Spara och avsluta')); await vanta(300);
+  kolla('fristående distans avslutad', db.live_match.length === 0 && !localStorage.getItem('dart-pagaende') && location.hash === '#/', location.hash);
+  minns('val', valFore);   // spelvalet som följande tester bygger på
 
   // Min sida: alias och val under spelet
   await klick('#minsida'); await vanta(300);
