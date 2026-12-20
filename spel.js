@@ -162,7 +162,7 @@ export function cricketLage(spelare, pilar) {
   }
   return { lage, vinnare };
 }
-export const marksText = (m) => ['', '/', 'X', 'Ⓧ'][Math.min(3, m)];
+export const marksText = (m) => ['', '/', 'X', 'X'][Math.min(3, m)];   // stängd: X i ring (CSS td.m3)
 
 // ---------- Turneringar ----------
 // Spelschema för serie: alla möter alla (cirkelmetoden), ev. dubbelmöte med ombytta platser.

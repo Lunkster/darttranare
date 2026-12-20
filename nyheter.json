@@ -1,5 +1,12 @@
 [
  {
+  "datum": "2026-12-20",
+  "punkter": [
+   "**Cricket på distans utan dubbelklick:** pilarna går fram på första trycket – meddelandet att motspelaren hann före kommer inte längre av dina egna kast. (v0.10.2)",
+   "**Större cricket:** markeringarna, poängen och knapparna är större, så du ser ställningen från kastlinjen. (v0.10.2)"
+  ]
+ },
+ {
   "datum": "2026-11-25",
   "punkter": [
    "**Appen heter Pilgrym:** nytt namn i rubriken, på inloggningen och under ikonen på hemskärmen – har du den installerad behöver du inte göra något. (v0.10.1)",

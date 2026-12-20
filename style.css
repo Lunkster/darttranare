@@ -113,6 +113,8 @@ table.cricket th, table.cricket td { padding: 1px 6px; border-bottom: 1px solid 
 table.cricket th.tur { color: var(--gron-2); }
 table.cricket td { font-size: 19px; font-weight: 800; }
 table.cricket td.m3 { color: var(--gron-2); }
+table.cricket .marks { display: inline-block; min-width: 1.3em; line-height: 1.3em; }
+table.cricket td.m3 .marks { border: .12em solid currentColor; border-radius: 50%; width: 1.3em; height: 1.3em; min-width: 0; line-height: 1.06em; box-sizing: border-box; }
 table.cricket tr.poang td, table.cricket tr:last-child td { font-size: 16px; }
 .knappar.cricketknappar { grid-template-columns: repeat(3, 1fr); }
 .cricketknappar .btn { min-height: 54px; font-size: 20px; padding: 6px; }
@@ -192,9 +194,12 @@ body.spelar .malvy { padding: clamp(4px, 1dvh, 10px); }
 body.spelar .malvy .mal { font-size: clamp(34px, 9dvh, 80px); }
 body.spelar .pil { min-height: 0; padding: clamp(3px, 0.8dvh, 8px); }
 body.spelar table.cricket th, body.spelar table.cricket td { padding: 0 6px; line-height: 1.25; }
-body.spelar table.cricket td { font-size: clamp(14px, 2.6dvh, 22px); }
-body.spelar table.cricket tr.poang td, body.spelar table.cricket tr:last-child td, body.spelar table.cricket th { font-size: clamp(12px, 2dvh, 16px); }
-body.spelar .cricketknappar .btn { font-size: clamp(15px, 2.6dvh, 22px); padding: 2px; }
+/* Cricket: markeringar och poäng ska synas på håll (Henrik 2026-12-20) */
+body.spelar table.cricket td { font-size: clamp(20px, 3.7dvh, 36px); line-height: 1.15; }
+body.spelar table.cricket th { font-size: clamp(15px, 2.6dvh, 24px); }
+body.spelar table.cricket tr.poang td { font-size: clamp(20px, 3.6dvh, 34px); color: var(--text); }
+body.spelar table.cricket tr:last-child td, body.spelar table.cricket tr:last-child th { font-size: clamp(12px, 1.9dvh, 16px); font-weight: 600; }
+body.spelar .cricketknappar .btn { font-size: clamp(18px, 3dvh, 28px); padding: 2px; }
 body.spelar .tavla { gap: 6px; }
 body.spelar .topbar { display: none; }   /* menyn behövs inte mitt i spelet – Avbryt tar en ut */
 body.spelar .rundpilar { display: inline-flex; gap: 6px; margin-left: 10px; }

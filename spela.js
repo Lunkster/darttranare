@@ -1,10 +1,10 @@
 // Starta och spela: X01, cricket och övningar. Pågående spel sparas lokalt efter varje kast,
 // färdiga legs/övningar läggs i offlinekön och skickas med spara_spel.
-import { esc, fmt, proc, minns, fraga as fragaRuta, uuid, write, rpc, api, laggIKo, skickaKo, ko, tid, jag, val } from './lib.js?v=0.10.1';
+import { esc, fmt, proc, minns, fraga as fragaRuta, uuid, write, rpc, api, laggIKo, skickaKo, ko, tid, jag, val } from './lib.js?v=0.10.2';
 import {
   TYPER, besok, fragaDubbel, utgang, kanGaUt, x01Snitt, plan, knappar, ovningSumma, ovningSlut,
   cricketLage, CRICKET, marksText, segText, malText, traff, sdtText, CATCH_MAL, catchPoang, catchSumma,
-} from './spel.js?v=0.10.1';
+} from './spel.js?v=0.10.2';
 
 let app = null;
 let inmatning = '';      // X01: siffror som skrivits in
@@ -15,8 +15,14 @@ let visaGaster = false;  // startsidan: gästerna syns först när man trycker p
 document.addEventListener('keydown', (e) => { if (tangent && !e.target.closest?.('input, textarea, select')) tangent(e); });
 
 // Spel på distans: varje ändring skickas till live_match och motspelarens ändringar hämtas (se Distans nedan)
+// Versionen hämtas alltid ur det lagrade läget: vyns objekt lästes vid ritningen och kan ha en version
+// som synken redan räknat upp – annars krockar nästa pil med vårt eget förra kast (Henrik 2026-12-20).
 const pagaende = (v) => {
-  if (v?.distans) v.distans.osynkat = true;
+  if (v?.distans) {
+    const lagrat = minns('pagaende');
+    if (lagrat?.distans && lagrat.turnering?.match === v.turnering?.match) v.distans.version = lagrat.distans.version;
+    v.distans.osynkat = true;
+  }
   const r = minns('pagaende', v);
   if (v?.distans) startaSynk();
   return r;
@@ -419,7 +425,7 @@ function cricketVy(s) {
   const mpr = (id) => { const mina = p.filter((x) => x.spelare_id === id); return mina.length ? lage.get(id).allaMarks / Math.ceil(mina.length / 3) : null; };
 
   const tabell = `<table class="cricket"><tr><th></th>${ord.map((id) => `<th class="${id === tur && !s.klar ? 'tur' : ''}">${N(s, id)}${flerLeg(s) ? ` <span class="legs">${s.vunna[id]}</span>` : ''}</th>`).join('')}</tr>
-    ${CRICKET.map((n) => `<tr><th>${n === 25 ? 'Bull' : n}</th>${ord.map((id) => `<td class="m${Math.min(3, lage.get(id).marks[n])}">${marksText(lage.get(id).marks[n])}</td>`).join('')}</tr>`).join('')}
+    ${CRICKET.map((n) => `<tr><th>${n === 25 ? 'Bull' : n}</th>${ord.map((id) => `<td class="m${Math.min(3, lage.get(id).marks[n])}"><span class="marks">${marksText(lage.get(id).marks[n])}</span></td>`).join('')}</tr>`).join('')}
     ${ord.length > 1 ? `<tr class="poang"><th>Poäng</th>${ord.map((id) => `<td>${lage.get(id).poang}</td>`).join('')}</tr>` : ''}
     <tr><th>MPR</th>${ord.map((id) => `<td>${fmt(mpr(id), 2)}</td>`).join('')}</tr></table>`;
 
