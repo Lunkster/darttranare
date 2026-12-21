@@ -1,5 +1,11 @@
 [
  {
+  "datum": "2026-12-21",
+  "punkter": [
+   "**Tre i varje:** ny övning – tre träffar på varje nummer från 1 till bull, enkel räknas 1, dubbel 2 och trippel 3; går du över tre är det fet och du börjar om på samma nummer. Knapparna visar vad pilen ger, och resultatet är antalet pilar. (v0.12.0)"
+  ]
+ },
+ {
   "datum": "2026-12-20",
   "punkter": [
    "**Match på distans utan turnering:** välj dig själv och en motspelare med konto i X01 eller cricket och tryck *På distans – var sin telefon*; motspelaren går med från sin startsida. (v0.11.0)",

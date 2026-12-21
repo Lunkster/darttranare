@@ -1,7 +1,7 @@
 // Hela flödet mot attrappen: inloggning, X01 med bust och utgång, ogiltig poäng, Bob's 27, solocricket med ångra,
 // offline-kö, historik med ta bort och statistik. Kör: tests/attrapp.html?flode – slutar med "fel: 0".
-import { db, KOD, EPOST, klubb } from './attrapp.js?v=0.11.0';
-import { ko, minns } from '../lib.js?v=0.11.0';
+import { db, KOD, EPOST, klubb } from './attrapp.js?v=0.12.0';
+import { ko, minns } from '../lib.js?v=0.12.0';
 
 const ut = document.getElementById('testut');
 let fel = 0;
@@ -26,7 +26,7 @@ try {
   $('#epost').value = EPOST; $('#kod').value = 'fel'; $('#loginform').requestSubmit(); await vanta(200);
   kolla('fel lösenord', text('#loginmsg').includes('Fel e-post eller lösenord'));
   $('#kod').value = KOD; $('#loginform').requestSubmit(); await vanta(400);
-  kolla('startsidan hälsar', text('h1') === 'Hej, Anna!' && document.querySelectorAll('.ruta').length === 7, text('h1'));
+  kolla('startsidan hälsar', text('h1') === 'Hej, Anna!' && document.querySelectorAll('.ruta').length === 8, text('h1'));
   await klick('a.ruta[href="#/ny/x01"]'); await vanta(300);
   kolla('snabbstart öppnar X01', text('h1') === 'Spela' && $('[data-typ="x01"]').classList.contains('vald'));
   kolla('inloggad som Anna', text('#inloggad').includes('Anna'), text('#inloggad'));
@@ -133,6 +133,28 @@ try {
   const c40 = db.spel.find((s) => s.typ === 'catch40');
   kolla('Catch 40 sparat', c40?.rundor.length === 40 && c40.rundor[0].pilar === 2 && c40.rundor[3].pilar === 4 && c40.rundor[3].checkout && text('h2').includes('43 p · 40/40 ut'), text('h2'));
 
+  // Tre i varje (v0.12): exakt tre träffar per nummer, nästa nummer direkt på nästa pil, över tre = fet
+  await klick(knapp('Spara och avsluta')); await ga('#/ny'); await klick('[data-typ="treivarje"]'); await klick('#starta');
+  kolla('Tre i varje startat på 1', text('.malvy .mal') === '1' && document.querySelectorAll('.treprickar .full').length === 0);
+  kolla('Tre i varje fyller skärmen utan scroll', ingenScroll(), `${document.documentElement.scrollHeight}/${innerHeight}`);
+  await klick('[data-seg="T1"]');
+  kolla('T1 → nästa pil på 2', text('.malvy .mal') === '2', text('.malvy .mal'));
+  await klick('[data-seg="D2"]');
+  kolla('2 av 3: knapparna visar klar och fet', text('[data-seg="S2"] small') === 'klar → 3' && $('[data-seg="D2"]').classList.contains('fet') && document.querySelectorAll('.treprickar .full').length === 2,
+    `${text('[data-seg="S2"] small')} | ${text('[data-seg="D2"] small')}`);
+  await klick('[data-seg="S2"]');
+  kolla('T1 D2 S2 → nästa pil på 3', text('.malvy .mal') === '3' && text('.malvy .summa') === '3 pilar', text('.malvy .summa'));
+  await klick('[data-seg="S3"]'); await klick('[data-seg="M"]'); await klick('[data-seg="S3"]'); await klick('[data-seg="T3"]');
+  kolla('fet: börja om på samma nummer', text('.malvy .mal') === '3' && document.querySelectorAll('.treprickar .full').length === 0 && text('.malvy .summa') === '7 pilar · fet 1', text('.malvy .summa'));
+  await klick('#angra');
+  kolla('ångra feta pilen', document.querySelectorAll('.treprickar .full').length === 2 && text('.malvy .summa') === '6 pilar');
+  await klick('[data-seg="S3"]');
+  for (let n = 4; n <= 20; n++) await klick(`[data-seg="T${n}"]`);
+  kolla('bull sist', text('.malvy .mal') === 'Bull' && !!$('[data-seg="D25"]') && !$('[data-seg="T25"]'), text('.malvy .mal'));
+  await klick('[data-seg="D25"]'); await klick('[data-seg="S25"]'); await vanta(200);
+  const tre = db.spel.find((s) => s.typ === 'treivarje');
+  kolla('Tre i varje sparat: 26 pilar', tre?.pilar.length === 26 && tre.pilar[1].mal === '2' && tre.pilar[25].mal === '25' && tre.pilar[3].runda === 2 && text('h2').includes('26 pilar'), text('h2'));
+
   // Offline: spel hamnar i kön och skickas när nätet kommer tillbaka
   await klick(knapp('Spara och avsluta')); await ga('#/ny'); await klick('[data-typ="dubbelrunda"]'); await klick('#starta');
   db.offline = true;
@@ -145,11 +167,11 @@ try {
 
   // Historik och ta bort
   await ga('#/historik');
-  kolla('admin ser alla spel, även Bos – men kan inte ta bort det', document.querySelectorAll('details.hrad').length === 7 && $('a[href="#/leg/bo-spel-1"]') && !$('[data-tabort="bo-spel-1"]') && text('#app').includes('du är admin'), String(document.querySelectorAll('details.hrad').length));
+  kolla('admin ser alla spel, även Bos – men kan inte ta bort det', document.querySelectorAll('details.hrad').length === 8 && $('a[href="#/leg/bo-spel-1"]') && !$('[data-tabort="bo-spel-1"]') && text('#app').includes('du är admin'), String(document.querySelectorAll('details.hrad').length));
   kolla('historik visar snitt', text('#app').includes('snitt'));
   await klick(`[data-tabort="${b.id}"]`); await vanta(300);
-  kolla('ta bort eget spel', !db.spel.some((s) => s.id === b.id) && document.querySelectorAll('details.hrad').length === 6);
-  const { rpc } = await import('../lib.js?v=0.11.0');
+  kolla('ta bort eget spel', !db.spel.some((s) => s.id === b.id) && document.querySelectorAll('details.hrad').length === 7);
+  const { rpc } = await import('../lib.js?v=0.12.0');
   let nekad = false; try { await rpc('ta_bort_spel', { sid: 'bo-spel-1' }); } catch { nekad = true; }
   kolla('servern nekar att ta bort Bos spel', nekad && db.spel.some((s) => s.id === 'bo-spel-1'));
   kolla('Annas spel är skapade av Anna', db.spel.filter((s) => s.id !== 'bo-spel-1').every((s) => s.skapad_av === 'u-anna'));
@@ -160,7 +182,7 @@ try {
   kolla('statistiken döljer gäster', !text('#app .val').includes('Cia'), text('#app .val'));
   await klick(knapp('Bo')); await vanta(300);
   { // Bo är inte admin: han ser bara spel han själv var med i
-    const { api } = await import('../lib.js?v=0.11.0'), fore = db.inloggad;
+    const { api } = await import('../lib.js?v=0.12.0'), fore = db.inloggad;
     db.inloggad = 'u-bo'; const bos = await api('v_resultat?select=spel_id,spelare_id'); db.inloggad = fore;
     kolla('vanlig spelare ser bara sina egna spel', bos.length > 0 && bos.every((r) => db.spel.find((x) => x.id === r.spel_id)?.spelare.some((p) => p.spelare_id === 2)), String(bos.length));
   }
@@ -250,7 +272,7 @@ try {
   await poang(180); await vanta(300);
   kolla('Annas kast skickat', live().tillstand.leg.rundor.some((x) => x.spelare_id === 1 && x.poang === 180) && !live().tillstand.distans, `v${live().version}`);
   kolla('nu väntar Anna på Bo', text('.vantar').includes('Väntar på Bo') && !$('#angra').disabled);
-  // Två ändringar i rad från samma telefon (som pilarna i cricket) får inte krocka med varandra (v0.11.0)
+  // Två ändringar i rad från samma telefon (som pilarna i cricket) får inte krocka med varandra (v0.12.0)
   const fore = live().version;
   await klick('#angra'); await vanta(300);
   kolla('ändring efter eget kast går fram direkt', live().version === fore + 1 && live().tillstand.leg.rundor.every((x) => x.poang !== 180)

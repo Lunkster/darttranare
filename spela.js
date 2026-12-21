@@ -1,10 +1,10 @@
 // Starta och spela: X01, cricket och övningar. Pågående spel sparas lokalt efter varje kast,
 // färdiga legs/övningar läggs i offlinekön och skickas med spara_spel.
-import { esc, fmt, proc, minns, fraga as fragaRuta, uuid, write, rpc, api, laggIKo, skickaKo, ko, tid, jag, val } from './lib.js?v=0.11.0';
+import { esc, fmt, proc, minns, fraga as fragaRuta, uuid, write, rpc, api, laggIKo, skickaKo, ko, tid, jag, val } from './lib.js?v=0.12.0';
 import {
   TYPER, besok, fragaDubbel, utgang, kanGaUt, x01Snitt, plan, knappar, ovningSumma, ovningSlut,
-  cricketLage, CRICKET, marksText, segText, malText, traff, sdtText, CATCH_MAL, catchPoang, catchSumma,
-} from './spel.js?v=0.11.0';
+  cricketLage, CRICKET, marksText, segText, malText, traff, sdtText, CATCH_MAL, catchPoang, catchSumma, TRE_MAL, treLage, treUtfall, nummer,
+} from './spel.js?v=0.12.0';
 
 let app = null;
 let inmatning = '';      // X01: siffror som skrivits in
@@ -65,6 +65,7 @@ export function renderStart(el, alla, typFranLank) {
     jdc: '10–15 (3 pilar, shanghai +100), en pil per dubbel D1–D20 och bull (50 per träff), sedan 15–20.',
     scoring: 'Pilar mot ett mål. Singel, dubbel, trippel eller miss för varje pil.',
     catch40: 'Utgångarna 61–100, högst 6 pilar på varje. Ut på 2 pilar ger 3 p, på 3 pilar 2 p och på 4–6 pilar 1 p. Högst 120 p.',
+    treivarje: 'Exakt tre träffar på varje nummer 1–20 och sist bull. Enkel = 1, dubbel = 2, trippel = 3. Över tre är fet – börja om på samma nummer. Resultatet är antalet pilar.',
   }[val.typ];
 
   el.innerHTML = `
@@ -237,6 +238,7 @@ export function renderSpel(el) {
   if (s.typ === 'x01') x01Vy(s);
   else if (s.typ === 'cricket') cricketVy(s);
   else if (s.typ === 'catch40') catchVy(s);
+  else if (s.typ === 'treivarje') treVy(s);
   else ovningVy(s);
   // Pågående spel fyller skärmen utan scroll (Henrik 2026-11-22); resultatsidan scrollar som vanligt
   document.body.classList.toggle('spelar', !pagaende()?.klar);
@@ -538,6 +540,80 @@ function ovningVy(s) {
     pagaende(s); rita();
   });
   app.querySelector('#angra').onclick = () => { s.leg.pilar.pop(); pagaende(s); rita(); };
+}
+
+// ------------------------------------------------------------ Tre i varje (en rad i pil per pil)
+const treNamn = (n) => (n === 25 ? 'Bull' : String(n));
+export function treSpelLage(s) {
+  const per = new Map(s.spelare.map((id) => {
+    const mina = s.leg.pilar.filter((x) => x.spelare_id === id);
+    return [id, { mina, lage: treLage(mina) }];
+  }));
+  // Tre pilar var i tur och ordning; den som är klar hoppas över
+  const kvar = s.spelare.filter((id) => !per.get(id).lage.klar);
+  const tur = kvar.length ? kvar.reduce((a, id) => (Math.floor(per.get(id).mina.length / 3) < Math.floor(per.get(a).mina.length / 3) ? id : a), kvar[0]) : null;
+  return { per, tur };
+}
+// Pilar per nummer (för slutskärmen)
+const trePerNummer = (mina) => {
+  const ut = TRE_MAL.map(() => 0);
+  mina.forEach((p, i) => { const l = treLage(mina.slice(0, i)); if (!l.klar) ut[l.index]++; });
+  return ut;
+};
+
+function treVy(s) {
+  const { per, tur } = treSpelLage(s);
+  const resultatText = (l) => `${l.pilar} pilar${l.feta ? ` · fet ${l.feta}` : ''}`;
+
+  if (s.klar || tur === null) {
+    tangent = null;
+    if (!s.klar) {
+      const bast = Math.min(...s.spelare.map((id) => per.get(id).lage.pilar));
+      s.klar = { ovning: true, vinnare: null };
+      sparaLeg(s, s.spelare.map((id, i) => ({ spelare_id: id, ordning: i + 1, vinnare: s.spelare.length > 1 && per.get(id).lage.pilar === bast, resultat: null })));
+      pagaende(s);
+    }
+    const rutor = (id) => trePerNummer(per.get(id).mina).map((n, i) => `<span class="malcell${n <= 3 ? ' traff' : ''}" title="${n} pilar">${treNamn(TRE_MAL[i])}<small>${n}</small></span>`).join('');
+    app.innerHTML = `<div class="card"><h1>Tre i varje</h1>
+      ${s.spelare.map((id) => `<div class="resultat"><h2>${N(s, id)}: ${resultatText(per.get(id).lage)}</h2>
+        <p class="muted">Pilar per nummer</p><div class="malrutor">${rutor(id)}</div></div>`).join('')}
+      ${slutKnappar(s, 'Ångra sista pilen')}</div>`;
+    return kopplaSlut(s, (x) => x.leg.pilar.pop());
+  }
+
+  const mig = per.get(tur), l = mig.lage, mal = l.mal;
+  const iRundan = mig.mina.length % 3, rundaPilar = mig.mina.slice(mig.mina.length - iRundan);
+  const segs = mal === 25 ? [['S25', '25'], ['D25', 'Bull']] : [[`S${mal}`, 'Enkel'], [`D${mal}`, 'Dubbel'], [`T${mal}`, 'Trippel']];
+  const utfallText = (seg) => { const u = treUtfall(l.traffar, seg);
+    return u === 'klar' ? (l.index + 1 < TRE_MAL.length ? `klar → ${treNamn(TRE_MAL[l.index + 1])}` : 'klar!') : u === 'fet' ? 'fet – om' : `${u} av 3`; };
+  app.innerHTML = `<div class="spelyta">
+    <div class="spelhuvud"><span>Tre i varje</span>${huvudKnappar(egetSenast(s, s.leg.pilar))}</div>
+    ${s.spelare.length > 1 ? `<div class="tavla">${s.spelare.map((id) => { const x = per.get(id).lage;
+      return `<div class="spelarkort liten${id === tur ? ' tur' : ''}"><div class="namn">${N(s, id)}</div><div class="liten">${x.klar ? 'klar' : treNamn(x.mal)} · ${x.pilar} pilar</div></div>`; }).join('')}</div>` : ''}
+    <div class="malvy">
+      <div class="liten muted">Nummer ${l.index + 1} av ${TRE_MAL.length}${s.spelare.length > 1 ? ` · ${N(s, tur)}` : ''}</div>
+      <div class="mal">${treNamn(mal)}</div>
+      <div class="treprickar" aria-label="${l.traffar} av 3 träffar">${[0, 1, 2].map((i) => `<span class="${i < l.traffar ? 'full' : ''}"></span>`).join('')}</div>
+      <div class="summa">${l.pilar} pilar${l.feta ? ` · fet ${l.feta}` : ''}</div>
+    </div>
+    <div class="pilrad">${[0, 1, 2].map((i) => `<span class="pil${rundaPilar[i] && rundaPilar[i].segment !== 'M' && nummer(rundaPilar[i].segment) === Number(rundaPilar[i].mal) ? ' traff' : ''}">${rundaPilar[i] ? segText(rundaPilar[i].segment) : ''}</span>`).join('')}</div>
+    <div class="knappar fyra treknappar">${segs.map(([seg, text]) => { const u = treUtfall(l.traffar, seg);
+      return `<button class="btn stor traffknapp${u === 'fet' ? ' fet' : u === 'klar' ? ' klar' : ''}" data-seg="${seg}" type="button"><span>${text}</span><small>${utfallText(seg)}</small></button>`; }).join('')}
+      <button class="btn stor miss" data-seg="M" type="button"><span>Miss</span></button></div>
+  </div>`;
+  kopplaAvbryt();
+  app.querySelectorAll('[data-seg]').forEach((b) => b.onclick = () => {
+    const n = mig.mina.length;
+    s.leg.pilar.push({ spelare_id: tur, runda: Math.floor(n / 3) + 1, nr: (n % 3) + 1, mal: String(mal), segment: b.dataset.seg });
+    pagaende(s); rita();
+  });
+  app.querySelector('#angra').onclick = () => { s.leg.pilar.pop(); pagaende(s); rita(); };
+  // Tangentbord: 1 enkel, 2 dubbel, 3 trippel, 0 miss
+  tangent = (e) => {
+    const seg = { 1: segs[0]?.[0], 2: segs[1]?.[0], 3: segs[2]?.[0], 0: 'M' }[e.key];
+    const b = seg && app.querySelector(`[data-seg="${seg}"]`);
+    if (b) { e.preventDefault(); b.click(); }
+  };
 }
 
 // ------------------------------------------------------------ Catch 40 (en rad i runda per utgång)

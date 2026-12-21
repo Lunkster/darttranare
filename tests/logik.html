@@ -3,7 +3,7 @@
 <style>body{font:15px system-ui;background:#111;color:#eee;padding:16px}.ok{color:#5c5}.fel{color:#f66;font-weight:700}</style></head>
 <body><h1>Logiktester</h1><pre id="ut"></pre>
 <script type="module">
-import * as S from '../spel.js?v=0.11.0';
+import * as S from '../spel.js?v=0.12.0';
 const ut = document.getElementById('ut'); let fel = 0, ok = 0;
 const kolla = (namn, villkor, extra = '') => { villkor ? ok++ : fel++; ut.innerHTML += `<span class="${villkor ? 'ok' : 'fel'}">${villkor ? 'OK ' : 'FEL'}</span> ${namn} ${extra}\n`; };
 const lika = (namn, a, b) => kolla(namn, JSON.stringify(a) === JSON.stringify(b), `→ ${JSON.stringify(a)}${JSON.stringify(a) === JSON.stringify(b) ? '' : ` (väntat ${JSON.stringify(b)})`}`);
@@ -42,6 +42,16 @@ lika("Bob's 27 slut vid 0 bara om valt", [S.ovningSlut('bobs27', { poang: -3 }, 
 lika('Catch 40-mål', [S.CATCH_MAL.length, S.CATCH_MAL[0], S.CATCH_MAL.at(-1)], [40, 61, 100]);
 lika('Catch 40-poäng', [2, 3, 4, 5, 6].map((n) => S.catchPoang(n, true)).concat(S.catchPoang(6, false)), [3, 2, 1, 1, 1, 0]);
 lika('Catch 40-summa', S.catchSumma([{ pilar: 2, checkout: true }, { pilar: 3, checkout: true }, { pilar: 6, checkout: false }, { pilar: 4, checkout: true }]), { poang: 6, utgangar: 3, rundor: 4, pilar: 15, pilarUt: 9 });
+// Tre i varje: exakt tre träffar per nummer, över tre = fet (börja om på samma nummer), miss kostar bara pilen
+const pl = (...seg) => seg.map((segment) => ({ segment }));
+lika('Tre i varje: T1 D2 S2 → nästa pil på 3', S.treLage(pl('T1', 'D2', 'S2')), { index: 2, mal: 3, traffar: 0, feta: 0, klar: false, pilar: 3 });
+lika('Tre i varje: miss nollställer inte', S.treLage(pl('S1', 'M', 'S1')), { index: 0, mal: 1, traffar: 2, feta: 0, klar: false, pilar: 3 });
+lika('Tre i varje: 2 av 3 + T = fet, börja om', S.treLage(pl('S1', 'S1', 'T1')), { index: 0, mal: 1, traffar: 0, feta: 1, klar: false, pilar: 3 });
+lika('Tre i varje: 1 av 3 + T = fet', S.treLage(pl('S1', 'T1', 'D1', 'S1')), { index: 1, mal: 2, traffar: 0, feta: 1, klar: false, pilar: 4 });
+lika('Tre i varje: annat nummer räknas inte', S.treLage(pl('T2', 'S20')), { index: 0, mal: 1, traffar: 0, feta: 0, klar: false, pilar: 2 });
+lika('Tre i varje: hela varvet med tripplar och bull+25', S.treLage(pl(...Array.from({ length: 20 }, (_, i) => `T${i + 1}`), 'D25', 'S25')), { index: 21, mal: null, traffar: 0, feta: 0, klar: true, pilar: 22 });
+lika('Tre i varje: bull + bull = fet', S.treLage(pl(...Array.from({ length: 20 }, (_, i) => `T${i + 1}`), 'D25', 'D25')), { index: 20, mal: 25, traffar: 0, feta: 1, klar: false, pilar: 22 });
+lika('Tre i varje: knapparnas utfall', [S.treUtfall(0, 'T5'), S.treUtfall(1, 'D5'), S.treUtfall(2, 'D5'), S.treUtfall(1, 'S5'), S.treUtfall(2, 'M')], ['klar', 'klar', 'fet', 2, null]);
 lika('JDC shanghai', S.rundPoang('jdc', '20', ['S20', 'D20', 'T20']), 220);
 lika('Scoring: singlar, dubblar, tripplar', (({ singlar, dubblar, tripplar }) => [singlar, dubblar, tripplar])(S.ovningSumma('scoring', pilar([[['20', 'T20'], ['20', 'S20'], ['20', 'S1']], [['20', 'D20'], ['20', 'S20'], ['20', 'M']]]))), [2, 1, 1]);
 lika('S/D/T-text, bull', S.sdtText({ singlar: 3, dubblar: 1, tripplar: 0 }, '25'), '3 × 25 · 1 × bull');

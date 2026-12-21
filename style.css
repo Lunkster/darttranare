@@ -347,3 +347,13 @@ dialog.appdialog p { font-size: 17px; margin: 14px 0 18px; }
 .appnamn { display: flex; align-items: center; gap: 10px; font-size: 26px; font-weight: 800; margin: 0 0 6px; }
 .appnamn img { width: 40px; height: 40px; }
 #distans { display: block; width: 100%; margin-top: 10px; }
+/* Tre i varje (v0.12): tre prickar för träffarna på numret, knapparna visar vad pilen ger */
+.treprickar { display: flex; justify-content: center; gap: clamp(8px, 2dvh, 16px); }
+.treprickar span { width: clamp(18px, 4dvh, 34px); height: clamp(18px, 4dvh, 34px); border-radius: 50%; border: 3px solid var(--gron-2); }
+.treprickar span.full { background: var(--gron-2); }
+.treknappar .btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; line-height: 1.1; }
+.treknappar .btn span { font-size: clamp(22px, 4.5dvh, 40px); font-weight: 800; }
+.treknappar .btn small { font-size: clamp(15px, 2.7dvh, 22px); font-weight: 600; opacity: .85; white-space: nowrap; }
+.treknappar .btn.klar small { opacity: 1; font-weight: 800; }
+.treknappar .btn.fet { background: #3a1f1f; border-color: #3a1f1f; }
+.treknappar .btn.fet small { color: #f0b0b0; opacity: 1; }

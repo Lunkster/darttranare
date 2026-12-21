@@ -1,7 +1,7 @@
 // Sidor för en match och ett leg – nås genom att klicka på resultat, rader och rubriker.
 // Allt räknas ur vyerna (v_x01, v_resultat) och rundorna/pilarna – inget lagras.
-import { api, rpc, fraga, varna, jag, esc, fmt, proc, tid, datum, spelarLank, legLank, matchLank, turneringLank } from './lib.js?v=0.11.0';
-import { TYPER, setLage, ovningSumma, sdtText, CATCH_MAL, catchPoang } from './spel.js?v=0.11.0';
+import { api, rpc, fraga, varna, jag, esc, fmt, proc, tid, datum, spelarLank, legLank, matchLank, turneringLank } from './lib.js?v=0.12.0';
+import { TYPER, setLage, ovningSumma, sdtText, CATCH_MAL, catchPoang } from './spel.js?v=0.12.0';
 
 const hamtaRader = (filter) => Promise.all([
   api(`v_x01?${filter}&select=spel_id,spelare_id,namn,start,match_id,startpoang,vinnare,mot,poang,pilar,snitt,snitt_forsta9,pilar_dubbel,checkouts,utgang,plus100,plus140,maxar`),
@@ -18,7 +18,7 @@ async function turneringFor(tm) {
 }
 
 const typNamn = (typ, inst) => (typ === 'x01' ? `X01 ${inst?.start ?? ''}` : typ === 'scoring' ? `${TYPER.scoring.namn} ${inst?.mal === '25' ? 'bull' : esc(inst?.mal ?? '')}` : esc(TYPER[typ]?.namn ?? typ));
-const resultatText = (r) => (r.typ === 'x01' ? `snitt ${fmt(r.snitt, 1)}` : r.typ === 'cricket' ? `MPR ${fmt(r.mpr, 2)}` : r.typ === 'dubbelrunda' ? `${r.traffar} träff` : r.typ === 'catch40' ? `${r.poang} p · ${r.traffar}/${r.rundor} ut` : `${r.poang} p`);
+const resultatText = (r) => (r.typ === 'x01' ? `snitt ${fmt(r.snitt, 1)}` : r.typ === 'cricket' ? `MPR ${fmt(r.mpr, 2)}` : r.typ === 'dubbelrunda' ? `${r.traffar} träff` : r.typ === 'catch40' ? `${r.poang} p · ${r.traffar}/${r.rundor} ut` : r.typ === 'treivarje' ? `${r.pilar} pilar` : `${r.poang} p`);
 const ingenAtkomst = (vad) => `<div class="card"><h1>${vad} finns inte</h1><p class="muted">Eller så var du inte med i den.</p><a class="btn" href="#/historik">Historik</a></div>`;
 
 // ------------------------------------------------------------ match
@@ -113,7 +113,7 @@ export async function renderLeg(el, alla, sid) {
     const rad = [];
     for (let n = 1; n <= antal; n++) {
       rad.push(`<tr><td class="nr">${n}</td>${ordning.map((id) => { const p = pilar.filter((x) => x.spelare_id === id && x.runda === n);
-        return `<td>${p.length ? `${p[0].mal ? `<span class="muted">${esc(p[0].mal)}:</span> ` : ''}${p.map((x) => (x.segment === 'M' ? '–' : esc(x.segment))).join(' ')}` : ''}</td>`; }).join('')}</tr>`);
+        return `<td>${p.length ? `${p[0].mal && typ !== 'treivarje' ? `<span class="muted">${esc(p[0].mal)}:</span> ` : ''}${p.map((x) => (x.segment === 'M' ? '–' : esc(x.segment))).join(' ')}` : ''}</td>`; }).join('')}</tr>`);
     }
     protokoll = antal ? `<h2>Rundor</h2><div class="tabellruta"><table class="tabell protokoll"><tr><th></th>${ordning.map((id) => `<th>${esc(namn(id))}</th>`).join('')}</tr>${rad.join('')}</table></div>` : '';
   }

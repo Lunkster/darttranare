@@ -1,8 +1,8 @@
 // Statistik per spelare: X01, cricket, övningarna och träff per dubbel. Allt räknas i vyerna.
-import { api, esc, fmt, proc, minns, jag, tid, arAdmin } from './lib.js?v=0.11.0';
-import { linje, staplar } from './diagram.js?v=0.11.0';
-import { malText, TYPER, sdtText } from './spel.js?v=0.11.0';
-import { klubbInloggad, hamtaKlubb, klubbNycklar, klubbPunkter, klubbListor, kopplaKlubbListor, loggaInKlubb, klubbInfoKnapp, klubbInfo, kopplaKlubbInfo } from './klubb.js?v=0.11.0';
+import { api, esc, fmt, proc, minns, jag, tid, arAdmin } from './lib.js?v=0.12.0';
+import { linje, staplar } from './diagram.js?v=0.12.0';
+import { malText, TYPER, sdtText } from './spel.js?v=0.12.0';
+import { klubbInloggad, hamtaKlubb, klubbNycklar, klubbPunkter, klubbListor, kopplaKlubbListor, loggaInKlubb, klubbInfoKnapp, klubbInfo, kopplaKlubbInfo } from './klubb.js?v=0.12.0';
 
 const summa = (rader, f) => rader.reduce((a, r) => a + Number(r[f] ?? 0), 0);
 const max = (rader, f) => (rader.length ? Math.max(...rader.map((r) => Number(r[f] ?? -Infinity))) : null);
@@ -94,6 +94,10 @@ export async function renderStatistik(el, alla, spelareId = null) {
       ${nyckel(fmt(summa(typ('catch40'), 'poang') / typ('catch40').length, 0), 'medel')}${nyckel(max(typ('catch40'), 'poang'), 'bästa')}
       ${nyckel(proc(summa(typ('catch40'), 'traffar'), summa(typ('catch40'), 'rundor'), 0), 'utgångar')}${nyckel(typ('catch40').length, 'omgångar')}</div>
       ${linje(typ('catch40').map((x) => ({ x: x.start, y: x.poang })), { dec: 0 })}</section>` : ''}
+    ${typ('treivarje').length ? `<section class="card"><h2>Tre i varje</h2><div class="nycklar">
+      ${nyckel(fmt(summa(typ('treivarje'), 'pilar') / typ('treivarje').length, 0), 'pilar i snitt')}${nyckel(Math.min(...typ('treivarje').map((x) => x.pilar)), 'bästa')}
+      ${nyckel(typ('treivarje').length, 'varv')}</div>
+      ${linje(typ('treivarje').map((x) => ({ x: x.start, y: x.pilar })), { dec: 0 })}</section>` : ''}
     ${typ('dubbelrunda').length ? `<section class="card"><h2>Runt dubblarna</h2><div class="nycklar">
       ${nyckel(proc(summa(typ('dubbelrunda'), 'traffar'), summa(typ('dubbelrunda'), 'pilar'), 1), 'träff')}${nyckel(typ('dubbelrunda').length, 'varv')}</div>
       ${linje(typ('dubbelrunda').map((x) => ({ x: x.start, y: (100 * x.traffar) / x.pilar })), { dec: 1, enhet: ' %' })}</section>` : ''}
@@ -101,7 +105,7 @@ export async function renderStatistik(el, alla, spelareId = null) {
     <section class="card"><h2>Träff per dubbel</h2><p class="forklaring">Alla pilar mot dubblar i övningarna (Bob's 27, runt dubblarna, JDC).</p>${staplar(dubRader)}</section>
     ${senaste.length ? `<section class="card"><h2>Senaste spel</h2>${senaste.map((r) => `<a class="legrad" href="#/leg/${r.spel_id}"><span class="muted">${tid(r.start).slice(0, 10)}</span>
       <span>${r.vinnare ? '🏆 ' : ''}${esc(r.typ === 'x01' ? `X01 ${r.startpoang ?? ''}` : TYPER[r.typ]?.namn ?? r.typ)}</span>
-      <b>${r.typ === 'x01' ? fmt(r.snitt, 1) : r.typ === 'cricket' ? `MPR ${fmt(r.mpr, 2)}` : r.typ === 'dubbelrunda' ? `${r.traffar} träff` : `${r.poang} p`}</b></a>`).join('')}
+      <b>${r.typ === 'x01' ? fmt(r.snitt, 1) : r.typ === 'cricket' ? `MPR ${fmt(r.mpr, 2)}` : r.typ === 'dubbelrunda' ? `${r.traffar} träff` : r.typ === 'treivarje' ? `${r.pilar} pilar` : `${r.poang} p`}</b></a>`).join('')}
       <p class="rad"><a class="lank" href="#/historik">Alla spel</a></p></section>` : ''}`;
 
   if (spelaren?.bdc_id && klubbInloggad()) {

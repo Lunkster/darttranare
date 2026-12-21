@@ -10,6 +10,7 @@ export const TYPER = {
   jdc: { namn: 'JDC Challenge', kort: 'JDC' },
   scoring: { namn: 'Pilar mot ett mål', kort: 'Mål' },
   catch40: { namn: 'Catch 40', kort: 'Catch 40' },
+  treivarje: { namn: 'Tre i varje', kort: 'Tre i varje' },
 };
 
 export const nummer = (seg) => (seg === 'M' ? 0 : Number(seg.slice(1)));
@@ -140,6 +141,26 @@ export function catchSumma(rundor) {
   return { poang: rundor.reduce((a, r) => a + catchPoang(r.pilar, r.checkout), 0), utgangar: ut.length, rundor: rundor.length,
     pilar: rundor.reduce((a, r) => a + r.pilar, 0), pilarUt: ut.reduce((a, r) => a + r.pilar, 0) };
 }
+
+// ---------- Tre i varje ----------
+// Exakt tre träffar på varje nummer 1–20 och sist bull (Henrik 2026-12-21). Enkel = 1, dubbel = 2, trippel = 3 träffar
+// (25 = 1, bull = 2). Blir det precis tre går man vidare till nästa nummer redan på nästa pil. Kommer man över tre
+// "går man fet" och börjar om på 0 på samma nummer. En miss kostar bara pilen. Resultat = antal pilar (lägre är bättre).
+// En rad i pil per pil: mal = numret man stod på, segment = träffen. Samma regler som vyn dart.v_resultat (poang = pilar).
+export const TRE_MAL = [...Array.from({ length: 20 }, (_, i) => i + 1), 25];
+export function treLage(pilar) {
+  let i = 0, traffar = 0, feta = 0;
+  for (const p of pilar) {
+    if (i >= TRE_MAL.length) break;
+    const v = p.segment !== 'M' && nummer(p.segment) === TRE_MAL[i] ? mult(p.segment) : 0;
+    if (!v) continue;
+    if (traffar + v === 3) { i++; traffar = 0; } else if (traffar + v < 3) traffar += v; else { traffar = 0; feta++; }
+  }
+  const klar = i >= TRE_MAL.length;
+  return { index: i, mal: klar ? null : TRE_MAL[i], traffar, feta, klar, pilar: pilar.length };
+}
+// Vad en pil skulle ge från nuvarande läge – för knapparna: 'klar' (numret fullt), 'fet' eller antal träffar efteråt
+export const treUtfall = (traffar, seg) => { const v = seg === 'M' ? 0 : mult(seg), n = traffar + v; return !v ? null : n === 3 ? 'klar' : n > 3 ? 'fet' : n; };
 
 // ---------- Cricket ----------
 export const CRICKET = [20, 19, 18, 17, 16, 15, 25];
