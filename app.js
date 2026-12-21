@@ -1,13 +1,14 @@
 // Router, inloggning, spelarlistan och offlinekön.
-import { api, login, logout, isLoggedIn, esc, minns, ko, skickaKo, jag } from './lib.js?v=0.12.1';
-import { renderStart, renderSpel, stangFardigt } from './spela.js?v=0.12.1';
-import { renderHistorik } from './historik.js?v=0.12.1';
-import { renderStatistik } from './statistik.js?v=0.12.1';
-import { renderJag } from './jag.js?v=0.12.1';
-import { renderNyheter, markeraOsedda } from './nyheter.js?v=0.12.1';
-import { renderHem } from './hem.js?v=0.12.1';
-import { renderTurneringar, renderTurnering, renderNyTurnering } from './turnering.js?v=0.12.1';
-import { renderMatch, renderLeg } from './sidor.js?v=0.12.1';
+import { api, login, logout, isLoggedIn, esc, minns, ko, skickaKo, jag } from './lib.js?v=0.13.0';
+import { renderStart, renderSpel, stangFardigt } from './spela.js?v=0.13.0';
+import { renderHistorik } from './historik.js?v=0.13.0';
+import { renderStatistik } from './statistik.js?v=0.13.0';
+import { renderJag } from './jag.js?v=0.13.0';
+import { renderNyheter, markeraOsedda } from './nyheter.js?v=0.13.0';
+import { renderHem } from './hem.js?v=0.13.0';
+import { renderTurneringar, renderTurnering, renderNyTurnering } from './turnering.js?v=0.13.0';
+import { renderMatch, renderLeg } from './sidor.js?v=0.13.0';
+import { renderRostprov } from './rost.js?v=0.13.0';
 
 const app = document.getElementById('app');
 
@@ -59,7 +60,7 @@ function visaKo() {
 
 async function route() {
   const [vy, ...arg] = location.hash.replace(/^#\/?/, '').split('/');
-  const flik = { '': 'hem', ny: 'hem', spel: 'hem', turnering: 'turneringar', spelare: 'statistik', match: 'historik', leg: 'historik' }[vy] ?? vy;
+  const flik = { rostprov: 'jag', '': 'hem', ny: 'hem', spel: 'hem', turnering: 'turneringar', spelare: 'statistik', match: 'historik', leg: 'historik' }[vy] ?? vy;
   document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('active', a.dataset.route === flik));
   document.getElementById('loggaut').hidden = !isLoggedIn();
   visaKo();
@@ -78,6 +79,7 @@ async function route() {
     if (vy === 'match' && arg[0]) return await renderMatch(app, await spelare(), arg[0]);
     if (vy === 'leg' && arg[0]) return await renderLeg(app, await spelare(), arg[0]);
     if (vy === 'jag') return renderJag(app, await spelare(), visaInloggad);
+    if (vy === 'rostprov') return renderRostprov(app);
     if (vy === 'ny') return renderStart(app, await spelare(), arg[0]);
     if (vy === 'turneringar') return await renderTurneringar(app, await spelare());
     if (vy === 'turnering' && arg[0] === 'ny') return renderNyTurnering(app, await spelare());
@@ -102,7 +104,7 @@ function renderLogin(msg = '') {
   document.querySelectorAll('.tabs a').forEach((a) => a.classList.remove('active'));
   app.innerHTML = `
     <form class="card login" id="loginform">
-      <p class="appnamn"><img src="ikon.svg?v=0.12.1" alt="" aria-hidden="true">Pilgrym</p>
+      <p class="appnamn"><img src="ikon.svg?v=0.13.0" alt="" aria-hidden="true">Pilgrym</p>
       <h1>Logga in</h1>
       <p class="muted">Med ditt eget konto. Konton delas ut av Henrik.</p>
       <label for="epost">E-post</label>

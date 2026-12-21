@@ -1,8 +1,8 @@
 // Startsidan: fortsätt spel, nästa turneringsmatch, snabbstart, form och senaste spel.
-import { api, varna, esc, fmt, jag, minns, tid } from './lib.js?v=0.12.1';
-import { TYPER } from './spel.js?v=0.12.1';
-import { hamtaTurneringar, minaMatcher, hamtaLive } from './turnering.js?v=0.12.1';
-import { gaMed, liveId } from './spela.js?v=0.12.1';
+import { api, varna, esc, fmt, jag, minns, tid } from './lib.js?v=0.13.0';
+import { TYPER } from './spel.js?v=0.13.0';
+import { hamtaTurneringar, minaMatcher, hamtaLive } from './turnering.js?v=0.13.0';
+import { gaMed, liveId } from './spela.js?v=0.13.0';
 
 const VECKODAG = ['söndag', 'måndag', 'tisdag', 'onsdag', 'torsdag', 'fredag', 'lördag'];
 const RUTOR = [

@@ -1,6 +1,6 @@
 // Min sida: byta alias och välja vad som visas under spelet (sparas i den här enheten).
-import { write, esc, jag, minns, val } from './lib.js?v=0.12.1';
-import { klubbInloggad, klubbSpelare, loggaInKlubb, KLUBB_APP } from './klubb.js?v=0.12.1';
+import { write, esc, jag, minns, val } from './lib.js?v=0.13.0';
+import { klubbInloggad, klubbSpelare, loggaInKlubb, KLUBB_APP } from './klubb.js?v=0.13.0';
 
 const VAL = [
   ['forslag', 'Utgångsförslag i X01', 'Visar t.ex. T20 T19 D12 när du kan gå ut.'],
@@ -27,6 +27,9 @@ export function renderJag(el, alla, nyttNamn) {
         <span><b>${t}</b><small>${f}</small></span></label>`).join('')}
       <p><button class="btn liten" id="standard" type="button">Återställ</button></p>
     </div>
+    <div class="card"><h2>Prova röst</h2>
+      <p class="forklaring">Ett prov: säg dina kast i stället för att trycka. Se om taligenkänningen förstår dig här.</p>
+      <p><a class="btn" href="#/rostprov">🎤 Prova röst</a></p></div>
     ${mig ? `<div class="card" id="klubbval"><h2>Bankeryds dartklubb</h2>
       <p class="forklaring">Koppla dig till din spelare i klubbappen, så syns dina tävlingar under Statistik med länkar till varje tävling.</p>
       ${klubbInloggad() ? '<p class="muted">Hämtar spelarna i klubbappen …</p>' : loggaInKlubb}</div>` : ''}`;

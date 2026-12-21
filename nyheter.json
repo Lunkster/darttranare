@@ -2,6 +2,7 @@
  {
   "datum": "2026-12-21",
   "punkter": [
+   "**Prova röst:** på Min sida finns ett prov där du säger dina kast (*trippel tjugo, dubbel sexton, miss*) och ser vad appen förstår – inget sparas, det är för att se om röststyrning är värd att bygga. (v0.13.0)",
    "**Bob's 27 i statistiken:** omgångar på minus och omgångar som tar slut vid 0 visas var för sig; för slut vid 0 ser du också hur långt du brukar komma. (v0.12.1)",
    "**Nya versioner direkt:** appen kollar efter ny version varje gång den öppnas och uppdaterar sig själv – mitt i ett spel kommer en knapp i stället. (v0.12.1)",
    "**Tre i varje:** ny övning – tre träffar på varje nummer från 1 till bull, enkel räknas 1, dubbel 2 och trippel 3; går du över tre är det fet och du börjar om på samma nummer. Knapparna visar vad pilen ger, och resultatet är antalet pilar. (v0.12.0)"

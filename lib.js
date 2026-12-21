@@ -147,7 +147,7 @@ export function fraga(text, { ok = 'OK', avbryt = 'Avbryt', fara = false, titel 
     const d = document.createElement('dialog');
     d.className = 'appdialog';
     d.innerHTML = `<form method="dialog">
-      <div class="dialoghuvud"><img src="${new URL('ikon.svg?v=0.12.1', import.meta.url).href}" alt="" aria-hidden="true"><span>${esc(titel)}</span></div>
+      <div class="dialoghuvud"><img src="${new URL('ikon.svg?v=0.13.0', import.meta.url).href}" alt="" aria-hidden="true"><span>${esc(titel)}</span></div>
       <p>${esc(text)}</p>
       <div class="dialogknappar">${avbryt ? `<button class="btn" value="nej">${esc(avbryt)}</button>` : ''}<button class="btn ${fara ? 'fara' : 'primar'}" value="ja" autofocus>${esc(ok)}</button></div></form>`;
     document.body.append(d);

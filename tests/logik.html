@@ -3,7 +3,8 @@
 <style>body{font:15px system-ui;background:#111;color:#eee;padding:16px}.ok{color:#5c5}.fel{color:#f66;font-weight:700}</style></head>
 <body><h1>Logiktester</h1><pre id="ut"></pre>
 <script type="module">
-import * as S from '../spel.js?v=0.12.1';
+import * as S from '../spel.js?v=0.13.0';
+import { tolka, talord, ratta, bastaGissning } from '../rost.js?v=0.13.0';
 const ut = document.getElementById('ut'); let fel = 0, ok = 0;
 const kolla = (namn, villkor, extra = '') => { villkor ? ok++ : fel++; ut.innerHTML += `<span class="${villkor ? 'ok' : 'fel'}">${villkor ? 'OK ' : 'FEL'}</span> ${namn} ${extra}\n`; };
 const lika = (namn, a, b) => kolla(namn, JSON.stringify(a) === JSON.stringify(b), `→ ${JSON.stringify(a)}${JSON.stringify(a) === JSON.stringify(b) ? '' : ` (väntat ${JSON.stringify(b)})`}`);
@@ -52,6 +53,21 @@ lika('Tre i varje: annat nummer räknas inte', S.treLage(pl('T2', 'S20')), { ind
 lika('Tre i varje: hela varvet med tripplar och bull+25', S.treLage(pl(...Array.from({ length: 20 }, (_, i) => `T${i + 1}`), 'D25', 'S25')), { index: 21, mal: null, traffar: 0, feta: 0, klar: true, pilar: 22 });
 lika('Tre i varje: bull + bull = fet', S.treLage(pl(...Array.from({ length: 20 }, (_, i) => `T${i + 1}`), 'D25', 'D25')), { index: 20, mal: 25, traffar: 0, feta: 1, klar: false, pilar: 22 });
 lika('Tre i varje: knapparnas utfall', [S.treUtfall(0, 'T5'), S.treUtfall(1, 'D5'), S.treUtfall(2, 'D5'), S.treUtfall(1, 'S5'), S.treUtfall(2, 'M')], ['klar', 'klar', 'fet', 2, null]);
+// Röst: tolka det man säger till kast
+const seg = (t) => tolka(t).map((x) => x.seg ?? (x.tal !== undefined ? `tal ${x.tal}` : x.kommando));
+lika('röst: talord', ['tjugo', 'tjugofem', 'hundraåttio', 'etthundrafyrtio', 'sextio', 'sexton', 'arton', '180', 'hej'].map(talord), [20, 25, 180, 140, 60, 16, 18, 180, null]);
+lika('röst: trippel tjugo, dubbel sexton, miss', seg('Trippel tjugo, dubbel sexton, miss'), ['T20', 'D16', 'M']);
+lika('röst: ihopskrivet och siffror', seg('trippeltjugo dubbel 16 T19'), ['T20', 'D16', 'T19']);
+lika('röst: bull, 25 och enkel bull', seg('bull tjugofem enkel bull'), ['D25', 'S25', 'S25']);
+lika('röst: "en trippel" är inte etta', seg('en trippel tjugo sen en dubbel ett'), ['T20', 'D1']);
+lika('röst: bara tal blir enkel eller summa', seg('fem hundraåttio sextio'), ['S5', 'tal 180', 'tal 60']);
+lika('röst: tjugo fem i två ord', seg('tjugo fem'), ['S25']);
+lika('röst: ångra', seg('ångra'), ['angra']);
+lika('röst: trippel tjugofem finns inte', seg('trippel tjugofem dubbel tjugofem'), ['D25']);
+lika('röst: felhörningar i ordförrådet', seg('tripp tjugu dobbel sexton boll mist'), ['T20', 'D16', 'D25', 'M']);
+lika('röst: rättar ett ord som ligger en bokstav fel', ['trippal', 'dubbbel', 'sjutton', 'nittom', 'hej', 'tolv'].map(ratta), ['trippel', 'dubbel', 'sjutton', 'nitton', 'hej', 'tolv']);
+lika('röst: okända ord räknas', tolka('trippel tjugo banan').okanda, 1);
+lika('röst: bästa gissningen', bastaGissning(['tripla tjugo hej då', 'trippel tjugo', 'trippel tjugo dubbel']).text, 'trippel tjugo');
 lika('JDC shanghai', S.rundPoang('jdc', '20', ['S20', 'D20', 'T20']), 220);
 lika('Scoring: singlar, dubblar, tripplar', (({ singlar, dubblar, tripplar }) => [singlar, dubblar, tripplar])(S.ovningSumma('scoring', pilar([[['20', 'T20'], ['20', 'S20'], ['20', 'S1']], [['20', 'D20'], ['20', 'S20'], ['20', 'M']]]))), [2, 1, 1]);
 lika('S/D/T-text, bull', S.sdtText({ singlar: 3, dubblar: 1, tripplar: 0 }, '25'), '3 × 25 · 1 × bull');
