@@ -1,7 +1,7 @@
 // Hela flödet mot attrappen: inloggning, X01 med bust och utgång, ogiltig poäng, Bob's 27, solocricket med ångra,
 // offline-kö, historik med ta bort och statistik. Kör: tests/attrapp.html?flode – slutar med "fel: 0".
-import { db, KOD, EPOST, klubb } from './attrapp.js?v=0.12.0';
-import { ko, minns } from '../lib.js?v=0.12.0';
+import { db, KOD, EPOST, klubb } from './attrapp.js?v=0.12.1';
+import { ko, minns } from '../lib.js?v=0.12.1';
 
 const ut = document.getElementById('testut');
 let fel = 0;
@@ -171,7 +171,7 @@ try {
   kolla('historik visar snitt', text('#app').includes('snitt'));
   await klick(`[data-tabort="${b.id}"]`); await vanta(300);
   kolla('ta bort eget spel', !db.spel.some((s) => s.id === b.id) && document.querySelectorAll('details.hrad').length === 7);
-  const { rpc } = await import('../lib.js?v=0.12.0');
+  const { rpc } = await import('../lib.js?v=0.12.1');
   let nekad = false; try { await rpc('ta_bort_spel', { sid: 'bo-spel-1' }); } catch { nekad = true; }
   kolla('servern nekar att ta bort Bos spel', nekad && db.spel.some((s) => s.id === 'bo-spel-1'));
   kolla('Annas spel är skapade av Anna', db.spel.filter((s) => s.id !== 'bo-spel-1').every((s) => s.skapad_av === 'u-anna'));
@@ -180,9 +180,18 @@ try {
   await ga('#/statistik');
   kolla('statistiken visar Anna som förval', $('[data-spelare].vald')?.textContent === 'Anna');
   kolla('statistiken döljer gäster', !text('#app .val').includes('Cia'), text('#app .val'));
+  // Bob's 27 på minus och slut vid 0 i var sitt kort (v0.12.1) – ett påhittat minusvarv läggs till en stund
+  const minusvarv = { id: 'bobs-minus', typ: 'bobs27', installningar: { minus: true }, start: '2026-12-01T10:00:00Z', slut: '2026-12-01T10:10:00Z', match_id: null, kalla: 'app',
+    skapad_av: 'u-anna', spelare: [{ spelare_id: 1, ordning: 1, vinnare: false }], rundor: [],
+    pilar: Array.from({ length: 63 }, (_, i) => ({ spelare_id: 1, runda: Math.floor(i / 3) + 1, nr: (i % 3) + 1, mal: i < 60 ? `D${Math.floor(i / 3) + 1}` : 'D25', segment: 'M' })) };
+  const nollvarv = { ...minusvarv, id: 'bobs-noll', installningar: { minus: false }, pilar: minusvarv.pilar.slice(0, 15) };   // tar slut på D5: 27-2-4-6-8-10 = -3
+  db.spel.push(minusvarv, nollvarv); await ga('#/'); await ga('#/statistik');
+  const bobsKort = [...document.querySelectorAll('section.card h2')].filter((h) => h.textContent.startsWith("Bob's 27")).map((h) => h.textContent);
+  kolla("Bob's 27: på minus och slut vid 0 var för sig", bobsKort.join('|') === "Bob's 27 på minus|Bob's 27 slut vid 0" && text('#app').includes('-443') && text('#app').includes('0/1'), bobsKort.join('|'));
+  db.spel = db.spel.filter((s) => !s.id.startsWith('bobs-'));
   await klick(knapp('Bo')); await vanta(300);
   { // Bo är inte admin: han ser bara spel han själv var med i
-    const { api } = await import('../lib.js?v=0.12.0'), fore = db.inloggad;
+    const { api } = await import('../lib.js?v=0.12.1'), fore = db.inloggad;
     db.inloggad = 'u-bo'; const bos = await api('v_resultat?select=spel_id,spelare_id'); db.inloggad = fore;
     kolla('vanlig spelare ser bara sina egna spel', bos.length > 0 && bos.every((r) => db.spel.find((x) => x.id === r.spel_id)?.spelare.some((p) => p.spelare_id === 2)), String(bos.length));
   }
@@ -272,7 +281,7 @@ try {
   await poang(180); await vanta(300);
   kolla('Annas kast skickat', live().tillstand.leg.rundor.some((x) => x.spelare_id === 1 && x.poang === 180) && !live().tillstand.distans, `v${live().version}`);
   kolla('nu väntar Anna på Bo', text('.vantar').includes('Väntar på Bo') && !$('#angra').disabled);
-  // Två ändringar i rad från samma telefon (som pilarna i cricket) får inte krocka med varandra (v0.12.0)
+  // Två ändringar i rad från samma telefon (som pilarna i cricket) får inte krocka med varandra (v0.12.1)
   const fore = live().version;
   await klick('#angra'); await vanta(300);
   kolla('ändring efter eget kast går fram direkt', live().version === fore + 1 && live().tillstand.leg.rundor.every((x) => x.poang !== 180)

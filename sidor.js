@@ -1,7 +1,7 @@
 // Sidor för en match och ett leg – nås genom att klicka på resultat, rader och rubriker.
 // Allt räknas ur vyerna (v_x01, v_resultat) och rundorna/pilarna – inget lagras.
-import { api, rpc, fraga, varna, jag, esc, fmt, proc, tid, datum, spelarLank, legLank, matchLank, turneringLank } from './lib.js?v=0.12.0';
-import { TYPER, setLage, ovningSumma, sdtText, CATCH_MAL, catchPoang } from './spel.js?v=0.12.0';
+import { api, rpc, fraga, varna, jag, esc, fmt, proc, tid, datum, spelarLank, legLank, matchLank, turneringLank } from './lib.js?v=0.12.1';
+import { TYPER, setLage, ovningSumma, sdtText, CATCH_MAL, catchPoang, bobsVariant } from './spel.js?v=0.12.1';
 
 const hamtaRader = (filter) => Promise.all([
   api(`v_x01?${filter}&select=spel_id,spelare_id,namn,start,match_id,startpoang,vinnare,mot,poang,pilar,snitt,snitt_forsta9,pilar_dubbel,checkouts,utgang,plus100,plus140,maxar`),
@@ -17,7 +17,8 @@ async function turneringFor(tm) {
   return t ? { ...t, runda: m.runda } : null;
 }
 
-const typNamn = (typ, inst) => (typ === 'x01' ? `X01 ${inst?.start ?? ''}` : typ === 'scoring' ? `${TYPER.scoring.namn} ${inst?.mal === '25' ? 'bull' : esc(inst?.mal ?? '')}` : esc(TYPER[typ]?.namn ?? typ));
+const typNamn = (typ, inst) => (typ === 'x01' ? `X01 ${inst?.start ?? ''}` : typ === 'scoring' ? `${TYPER.scoring.namn} ${inst?.mal === '25' ? 'bull' : esc(inst?.mal ?? '')}`
+  : typ === 'bobs27' ? `${TYPER.bobs27.namn} <span class="muted">${bobsVariant(inst)}</span>` : esc(TYPER[typ]?.namn ?? typ));
 const resultatText = (r) => (r.typ === 'x01' ? `snitt ${fmt(r.snitt, 1)}` : r.typ === 'cricket' ? `MPR ${fmt(r.mpr, 2)}` : r.typ === 'dubbelrunda' ? `${r.traffar} träff` : r.typ === 'catch40' ? `${r.poang} p · ${r.traffar}/${r.rundor} ut` : r.typ === 'treivarje' ? `${r.pilar} pilar` : `${r.poang} p`);
 const ingenAtkomst = (vad) => `<div class="card"><h1>${vad} finns inte</h1><p class="muted">Eller så var du inte med i den.</p><a class="btn" href="#/historik">Historik</a></div>`;
 

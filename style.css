@@ -357,3 +357,6 @@ dialog.appdialog p { font-size: 17px; margin: 14px 0 18px; }
 .treknappar .btn.klar small { opacity: 1; font-weight: 800; }
 .treknappar .btn.fet { background: #3a1f1f; border-color: #3a1f1f; }
 .treknappar .btn.fet small { color: #f0b0b0; opacity: 1; }
+/* Ny version mitt i ett spel (v0.12.1) */
+.nyversion { position: fixed; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 50;
+  background: var(--gron); color: #fff; border: 0; border-radius: 999px; padding: 12px 20px; font: inherit; font-weight: 700; box-shadow: 0 4px 16px #0008; }

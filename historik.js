@@ -1,6 +1,6 @@
 // Historik: spel man själv var med i (RLS), nyast först, med möjlighet att ta bort. Spel i offlinekön visas överst.
-import { api, rpc, fraga, varna, arAdmin, jag, esc, fmt, proc, tid, ko, skickaKo, spelarLank, legLank, matchLank } from './lib.js?v=0.12.0';
-import { TYPER } from './spel.js?v=0.12.0';
+import { api, rpc, fraga, varna, arAdmin, jag, esc, fmt, proc, tid, ko, skickaKo, spelarLank, legLank, matchLank } from './lib.js?v=0.12.1';
+import { TYPER, bobsVariant } from './spel.js?v=0.12.1';
 
 export async function renderHistorik(el, alla) {
   const [x01, ovr] = await Promise.all([
@@ -30,6 +30,7 @@ export async function renderHistorik(el, alla) {
   const rubrik = (s) => {
     const r = s.r;
     if (s.typ === 'x01') return `${r.startpoang}${r.mot ? ` mot ${esc(r.mot)}` : ''}`;
+    if (s.typ === 'bobs27') return `${TYPER.bobs27.namn} <span class="muted">${bobsVariant(r.installningar)}</span>`;
     if (s.typ === 'scoring') return `${TYPER.scoring.namn} ${r.installningar?.mal === '25' ? 'bull' : esc(r.installningar?.mal ?? '')}`;
     return esc(TYPER[s.typ]?.namn ?? s.typ);
   };

@@ -1,8 +1,8 @@
 // Statistik per spelare: X01, cricket, övningarna och träff per dubbel. Allt räknas i vyerna.
-import { api, esc, fmt, proc, minns, jag, tid, arAdmin } from './lib.js?v=0.12.0';
-import { linje, staplar } from './diagram.js?v=0.12.0';
-import { malText, TYPER, sdtText } from './spel.js?v=0.12.0';
-import { klubbInloggad, hamtaKlubb, klubbNycklar, klubbPunkter, klubbListor, kopplaKlubbListor, loggaInKlubb, klubbInfoKnapp, klubbInfo, kopplaKlubbInfo } from './klubb.js?v=0.12.0';
+import { api, esc, fmt, proc, minns, jag, tid, arAdmin } from './lib.js?v=0.12.1';
+import { linje, staplar } from './diagram.js?v=0.12.1';
+import { malText, TYPER, sdtText, bobsMinus } from './spel.js?v=0.12.1';
+import { klubbInloggad, hamtaKlubb, klubbNycklar, klubbPunkter, klubbListor, kopplaKlubbListor, loggaInKlubb, klubbInfoKnapp, klubbInfo, kopplaKlubbInfo } from './klubb.js?v=0.12.1';
 
 const summa = (rader, f) => rader.reduce((a, r) => a + Number(r[f] ?? 0), 0);
 const max = (rader, f) => (rader.length ? Math.max(...rader.map((r) => Number(r[f] ?? -Infinity))) : null);
@@ -51,6 +51,18 @@ export async function renderStatistik(el, alla, spelareId = null) {
       ${nyckel(`${cr.filter((r) => r.vinnare).length}/${cr.length}`, 'vunna legs')}
     </div><h3>MPR per leg</h3>${linje(cr.map((r) => ({ x: r.start, y: r.mpr })), { dec: 2 })}` : '<p class="muted">Inga cricketlegs.</p>';
 
+  // Bob's 27 på minus och slut vid 0 går inte att jämföra – egna kort (Henrik 2026-12-21)
+  const bobs = (minus) => {
+    const r = typ('bobs27').filter((x) => bobsMinus(x.installningar) === minus);
+    if (!r.length) return '';
+    const hela = r.filter((x) => x.rundor >= 21).length;
+    return `<section class="card"><h2>Bob's 27 <span class="muted">${minus ? 'på minus' : 'slut vid 0'}</span></h2><div class="nycklar">
+      ${nyckel(fmt(summa(r, 'poang') / r.length, 0), 'medel')}${nyckel(max(r, 'poang'), 'bästa')}
+      ${nyckel(proc(summa(r, 'traffar'), summa(r, 'pilar'), 1), 'träff')}
+      ${minus ? nyckel(r.length, 'omgångar') : nyckel(`${hela}/${r.length}`, 'klarade hela')}</div>
+      ${minus ? '' : `<p class="forklaring">${fmt(summa(r, 'rundor') / r.length, 1)} dubblar i snitt innan det tog slut (av 21).</p>`}
+      ${linje(r.map((x) => ({ x: x.start, y: x.poang })), { dec: 0 })}</section>`;
+  };
   const ovning = (t, titel, dec = 0) => {
     const r = typ(t);
     if (!r.length) return '';
@@ -88,7 +100,8 @@ export async function renderStatistik(el, alla, spelareId = null) {
     </div>
     <section class="card" id="x01kort"><h2>X01</h2>${x01html}</section>
     <section class="card"><h2>Cricket</h2>${crhtml}</section>
-    ${ovning('bobs27', "Bob's 27")}
+    ${bobs(true)}
+    ${bobs(false)}
     ${ovning('jdc', 'JDC Challenge')}
     ${typ('catch40').length ? `<section class="card"><h2>Catch 40</h2><div class="nycklar">
       ${nyckel(fmt(summa(typ('catch40'), 'poang') / typ('catch40').length, 0), 'medel')}${nyckel(max(typ('catch40'), 'poang'), 'bästa')}

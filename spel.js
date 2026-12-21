@@ -129,6 +129,10 @@ export const sdtText = (sm, mal, kort = false) => (String(mal) === '25'
 
 // Bob's 27 tar slut när poängen når noll eller lägre – utom när man valt att fortsätta på minus (inst.minus)
 export const ovningSlut = (typ, summa, inst = {}) => typ === 'bobs27' && inst.minus === false && summa.poang <= 0;
+// Spelades omgången på minus? Bara de som valt det (v0.10) har minus = true – äldre omgångar och MDT tog slut vid 0.
+// Statistiken skiljer på de två eftersom resultaten inte går att jämföra (Henrik 2026-12-21).
+export const bobsMinus = (inst) => inst?.minus === true;
+export const bobsVariant = (inst) => (bobsMinus(inst) ? 'på minus' : 'slut vid 0');
 
 // ---------- Catch 40 ----------
 // Utgångarna 61–100 i tur och ordning, 6 pilar per utgång. Ut på 2 pilar = 3 p, 3 pilar = 2 p, 4–6 pilar = 1 p.

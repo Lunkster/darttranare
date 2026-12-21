@@ -1,15 +1,44 @@
 // Router, inloggning, spelarlistan och offlinekön.
-import { api, login, logout, isLoggedIn, esc, minns, ko, skickaKo, jag } from './lib.js?v=0.12.0';
-import { renderStart, renderSpel, stangFardigt } from './spela.js?v=0.12.0';
-import { renderHistorik } from './historik.js?v=0.12.0';
-import { renderStatistik } from './statistik.js?v=0.12.0';
-import { renderJag } from './jag.js?v=0.12.0';
-import { renderNyheter, markeraOsedda } from './nyheter.js?v=0.12.0';
-import { renderHem } from './hem.js?v=0.12.0';
-import { renderTurneringar, renderTurnering, renderNyTurnering } from './turnering.js?v=0.12.0';
-import { renderMatch, renderLeg } from './sidor.js?v=0.12.0';
+import { api, login, logout, isLoggedIn, esc, minns, ko, skickaKo, jag } from './lib.js?v=0.12.1';
+import { renderStart, renderSpel, stangFardigt } from './spela.js?v=0.12.1';
+import { renderHistorik } from './historik.js?v=0.12.1';
+import { renderStatistik } from './statistik.js?v=0.12.1';
+import { renderJag } from './jag.js?v=0.12.1';
+import { renderNyheter, markeraOsedda } from './nyheter.js?v=0.12.1';
+import { renderHem } from './hem.js?v=0.12.1';
+import { renderTurneringar, renderTurnering, renderNyTurnering } from './turnering.js?v=0.12.1';
+import { renderMatch, renderLeg } from './sidor.js?v=0.12.1';
 
 const app = document.getElementById('app');
+
+// Ny version (Henrik 2026-12-21: iPaden fastnade på gamla versioner). En app på hemskärmen startar sällan om –
+// iPadOS väcker den gamla sidan. Därför jämförs versionen med den publicerade index.html varje gång appen
+// kommer fram. Utanför ett pågående spel laddas den nya versionen direkt; mitt i ett spel visas en knapp
+// (spelet ligger kvar i telefonen och fortsätter efter omladdningen).
+const KOR = new URL(import.meta.url).searchParams.get('v');
+async function kollaVersion() {
+  if (!KOR || location.pathname.includes('/tests/') || !navigator.onLine) return;
+  try {
+    const html = await (await fetch(`index.html?nu=${Date.now()}`, { cache: 'no-store' })).text();
+    const ny = html.match(/app\.js\?v=([\d.]+)/)?.[1];
+    if (!ny || ny === KOR || sessionStorage.getItem('dart-laddade') === ny) return;   // laddar om högst en gång per version
+    const s = minns('pagaende');
+    if (location.hash.startsWith('#/spel') && s && !s.klar) {
+      if (document.getElementById('nyversion')) return;
+      const b = document.createElement('button');
+      b.id = 'nyversion'; b.type = 'button'; b.className = 'nyversion';
+      b.textContent = `Ny version ${ny} – tryck för att uppdatera`;
+      b.onclick = () => { sessionStorage.setItem('dart-laddade', ny); location.reload(); };
+      document.body.append(b);
+      return;
+    }
+    sessionStorage.setItem('dart-laddade', ny);
+    location.reload();
+  } catch { /* utan nät: nästa gång */ }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) kollaVersion(); });
+window.addEventListener('pageshow', (e) => { if (e.persisted) kollaVersion(); });
+setTimeout(kollaVersion, 3000);
 
 // Spelarna sparas lokalt så att ett spel kan startas utan nät.
 export async function spelare(fresh = false) {
@@ -73,7 +102,7 @@ function renderLogin(msg = '') {
   document.querySelectorAll('.tabs a').forEach((a) => a.classList.remove('active'));
   app.innerHTML = `
     <form class="card login" id="loginform">
-      <p class="appnamn"><img src="ikon.svg?v=0.12.0" alt="" aria-hidden="true">Pilgrym</p>
+      <p class="appnamn"><img src="ikon.svg?v=0.12.1" alt="" aria-hidden="true">Pilgrym</p>
       <h1>Logga in</h1>
       <p class="muted">Med ditt eget konto. Konton delas ut av Henrik.</p>
       <label for="epost">E-post</label>
