@@ -1,10 +1,11 @@
 // Starta och spela: X01, cricket och övningar. Pågående spel sparas lokalt efter varje kast,
 // färdiga legs/övningar läggs i offlinekön och skickas med spara_spel.
-import { esc, fmt, proc, minns, fraga as fragaRuta, uuid, write, rpc, api, laggIKo, skickaKo, ko, tid, jag, val } from './lib.js?v=0.13.0';
+import { esc, fmt, proc, minns, fraga as fragaRuta, uuid, write, rpc, api, laggIKo, skickaKo, ko, tid, jag, val } from './lib.js?v=0.13.1';
 import {
   TYPER, besok, fragaDubbel, utgang, kanGaUt, x01Snitt, plan, knappar, ovningSumma, ovningSlut,
   cricketLage, CRICKET, marksText, segText, malText, traff, sdtText, CATCH_MAL, catchPoang, catchSumma, TRE_MAL, treLage, treUtfall, nummer,
-} from './spel.js?v=0.13.0';
+} from './spel.js?v=0.13.1';
+import { harRost, lyssnar, lyssna, slutaLyssna, visaTolkat } from './rost.js?v=0.13.1';
 
 let app = null;
 let inmatning = '';      // X01: siffror som skrivits in
@@ -242,6 +243,61 @@ export function renderSpel(el) {
   else ovningVy(s);
   // Pågående spel fyller skärmen utan scroll (Henrik 2026-11-22); resultatsidan scrollar som vanligt
   document.body.classList.toggle('spelar', !pagaende()?.klar);
+  rostKnapp();
+}
+
+// ------------------------------------------------------------ Röst (v0.13.1, tillval på Min sida)
+// Mikrofonknappen i spelhuvudet. Det man säger trycks in på spelets egna knappar, så alla regler gäller som vanligt.
+// Ett kast som inte finns bland knapparna (fel nummer) blir miss. Högst rundans återstående pilar matas in.
+const ROSTSPEL = ['cricket', 'treivarje', 'scoring'];
+const rostKan = (s) => val('rost') && harRost && s && !s.klar && ROSTSPEL.includes(s.typ);
+function kvarIRundan(s) {
+  if (s.typ === 'cricket') return 3 - (s.leg.pilar.length % 3);
+  if (s.typ === 'treivarje') { const { per, tur } = treSpelLage(s); return tur === null ? 0 : 3 - (per.get(tur).mina.length % 3); }
+  const { pl, per, tur } = ovningLage(s);
+  return tur === null ? 0 : pl[per.get(tur).runda].length - per.get(tur).iRundan;
+}
+function rostKvitto(text, typ = '') {
+  let el = document.getElementById('rostkvitto');
+  if (!text) { el?.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'rostkvitto'; el.setAttribute('role', 'status'); document.body.append(el); }
+  el.className = `rostkvitto ${typ}`;
+  el.textContent = text;
+  clearTimeout(rostKvitto.t);
+  if (typ !== 'hor') rostKvitto.t = setTimeout(() => el.remove(), typ === 'fel' ? 4000 : 3000);
+}
+export function rostMata(tolkat) {
+  let kvar = kvarIRundan(pagaende()), inmatat = [];
+  for (const x of tolkat) {
+    if (x.kommando === 'angra') { const b = app.querySelector('#angra:not([disabled])'); if (b) { b.click(); kvar++; inmatat.push('Ångra'); } continue; }
+    if (!x.seg || kvar <= 0) continue;
+    const b = app.querySelector(`[data-seg="${x.seg}"]`) ?? app.querySelector('[data-seg="M"]');
+    if (!b) break;   // inte min tur, eller spelet är slut
+    const blevMiss = b.dataset.seg !== x.seg;
+    b.click(); kvar--;
+    inmatat.push(blevMiss ? `${visaTolkat(x)}=miss` : visaTolkat(x));
+    if (!rostKan(pagaende())) break;
+  }
+  return inmatat;
+}
+function rostKnapp() {
+  const s = pagaende(), h = app?.querySelector('.huvudknappar');
+  if (!rostKan(s) || !h) return;
+  h.insertAdjacentHTML('afterbegin', `<button class="btn liten mikknapp${lyssnar() ? ' lyssnar' : ''}" id="mik" type="button" aria-label="Säg pilarna">🎤</button>`);
+  app.querySelector('#mik').onclick = () => {
+    if (lyssnar()) { slutaLyssna(); return; }
+    lyssna({
+      narHor: (b) => rostKvitto(`”${b.text}”`, 'hor'),
+      narKlar: (b) => {
+        const inmatat = rostMata(b.tolkat);
+        rostKvitto(inmatat.length ? `”${b.text}” → ${inmatat.join(' · ')}` : `”${b.text}” – inga pilar`, inmatat.length ? 'ok' : 'fel');
+      },
+      narFel: (t) => t && rostKvitto(t, 'fel'),
+      narSlut: (fick) => { if (!fick && document.querySelector('#rostkvitto.hor')) rostKvitto(''); app.querySelector('#mik')?.classList.remove('lyssnar'); },
+    });
+    app.querySelector('#mik')?.classList.add('lyssnar');
+    rostKvitto('Lyssnar …', 'hor');
+  };
 }
 const rita = () => renderSpel(app);
 const ordning = (s) => { const k = (s.legNr - 1) % s.spelare.length; return [...s.spelare.slice(k), ...s.spelare.slice(0, k)]; };

@@ -3,8 +3,8 @@
 <style>body{font:15px system-ui;background:#111;color:#eee;padding:16px}.ok{color:#5c5}.fel{color:#f66;font-weight:700}</style></head>
 <body><h1>Logiktester</h1><pre id="ut"></pre>
 <script type="module">
-import * as S from '../spel.js?v=0.13.0';
-import { tolka, talord, ratta, bastaGissning } from '../rost.js?v=0.13.0';
+import * as S from '../spel.js?v=0.13.1';
+import { tolka, talord, ratta, bastaGissning } from '../rost.js?v=0.13.1';
 const ut = document.getElementById('ut'); let fel = 0, ok = 0;
 const kolla = (namn, villkor, extra = '') => { villkor ? ok++ : fel++; ut.innerHTML += `<span class="${villkor ? 'ok' : 'fel'}">${villkor ? 'OK ' : 'FEL'}</span> ${namn} ${extra}\n`; };
 const lika = (namn, a, b) => kolla(namn, JSON.stringify(a) === JSON.stringify(b), `→ ${JSON.stringify(a)}${JSON.stringify(a) === JSON.stringify(b) ? '' : ` (väntat ${JSON.stringify(b)})`}`);
@@ -66,6 +66,7 @@ lika('röst: ångra', seg('ångra'), ['angra']);
 lika('röst: trippel tjugofem finns inte', seg('trippel tjugofem dubbel tjugofem'), ['D25']);
 lika('röst: felhörningar i ordförrådet', seg('tripp tjugu dobbel sexton boll mist'), ['T20', 'D16', 'D25', 'M']);
 lika('röst: rättar ett ord som ligger en bokstav fel', ['trippal', 'dubbbel', 'sjutton', 'nittom', 'hej', 'tolv'].map(ratta), ['trippel', 'dubbel', 'sjutton', 'nitton', 'hej', 'tolv']);
+lika('röst: trippel ett följt av dubbel', seg('trippel ett dubbel fem enkel en'), ['T1', 'D5', 'S1']);
 lika('röst: okända ord räknas', tolka('trippel tjugo banan').okanda, 1);
 lika('röst: bästa gissningen', bastaGissning(['tripla tjugo hej då', 'trippel tjugo', 'trippel tjugo dubbel']).text, 'trippel tjugo');
 lika('JDC shanghai', S.rundPoang('jdc', '20', ['S20', 'D20', 'T20']), 220);

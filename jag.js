@@ -1,11 +1,12 @@
 // Min sida: byta alias och välja vad som visas under spelet (sparas i den här enheten).
-import { write, esc, jag, minns, val } from './lib.js?v=0.13.0';
-import { klubbInloggad, klubbSpelare, loggaInKlubb, KLUBB_APP } from './klubb.js?v=0.13.0';
+import { write, esc, jag, minns, val } from './lib.js?v=0.13.1';
+import { klubbInloggad, klubbSpelare, loggaInKlubb, KLUBB_APP } from './klubb.js?v=0.13.1';
 
 const VAL = [
   ['forslag', 'Utgångsförslag i X01', 'Visar t.ex. T20 T19 D12 när du kan gå ut.'],
   ['detaljer', 'Snitt och pilar under spelet', 'Liten rad med snitt, antal pilar och senaste besök under varje spelare.'],
   ['dubbelfraga', 'Fråga om pilar på dubbel', 'Behövs för utgångsprocenten i statistiken. Utan frågan räknas bara utgångspilen.'],
+  ['rost', 'Röst i cricket, Tre i varje och Pilar mot ett mål', 'En 🎤-knapp uppe till höger: tryck och säg rundans pilar, t.ex. ”trippel tjugo, dubbel sexton, miss”. Fel nummer räknas som miss.'],
 ];
 
 export function renderJag(el, alla, nyttNamn) {
@@ -28,7 +29,7 @@ export function renderJag(el, alla, nyttNamn) {
       <p><button class="btn liten" id="standard" type="button">Återställ</button></p>
     </div>
     <div class="card"><h2>Prova röst</h2>
-      <p class="forklaring">Ett prov: säg dina kast i stället för att trycka. Se om taligenkänningen förstår dig här.</p>
+      <p class="forklaring">Se vad taligenkänningen hör och förstår här, utan att spela. Rösten i spelen slås på under ”Under spelet”.</p>
       <p><a class="btn" href="#/rostprov">🎤 Prova röst</a></p></div>
     ${mig ? `<div class="card" id="klubbval"><h2>Bankeryds dartklubb</h2>
       <p class="forklaring">Koppla dig till din spelare i klubbappen, så syns dina tävlingar under Statistik med länkar till varje tävling.</p>

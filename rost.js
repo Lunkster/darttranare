@@ -1,6 +1,6 @@
 // Röst (prov, v0.13): tolka det man säger till kast, och en provsida (#/rostprov) för att se om webbläsarens
 // taligenkänning fungerar på iPaden – i Safari och från hemskärmen (Henrik 2026-12-21). Spelen använder den inte än.
-import { esc } from './lib.js?v=0.13.0';
+import { esc } from './lib.js?v=0.13.1';
 
 // ---------- tolka (testas i tests/logik.html) ----------
 // Ordförrådet: de ord man väntas säga, med varianter och vanliga felhörningar från taligenkänningen.
@@ -82,7 +82,7 @@ export function tolka(text) {
     if (BULLORD.includes(w)) { ut.push({ seg: mult === 1 ? 'S25' : 'D25' }); mult = null; continue; }
     if (MISSORD.includes(w)) { ut.push({ seg: 'M' }); mult = null; continue; }
     if (ANGRAORD.includes(w)) { ut.push({ kommando: 'angra' }); mult = null; continue; }
-    if ((w === 'en' || w === 'ett') && MULT[ord[i + 1]]) continue;   // "en trippel tjugo" – artikel, inte talet 1
+    if (!mult && (w === 'en' || w === 'ett') && MULT[ord[i + 1]]) continue;   // "en trippel tjugo" – artikel, inte talet 1
     let n = talord(w);
     if (n === null) { if (!UTFYLLNAD.has(w)) ut.okanda++; continue; }   // "och", "sen" … hoppas över
     // "tjugo fem" i två ord
@@ -184,4 +184,30 @@ export function renderRostprov(el) {
   };
   // Sluta lyssna när man lämnar sidan
   window.addEventListener('hashchange', stoppa, { once: true });
+}
+
+// ---------- i spelet (v0.13.1) ----------
+// Tryck på mikrofonen, säg rundans pilar. Under tiden visas det som hörs; när man tystnar skickas tolkningen till narKlar.
+export const harRost = !!Igenkanning;
+let spelLyssnar = null;
+export const lyssnar = () => !!spelLyssnar;
+export function slutaLyssna() { try { spelLyssnar?.stop(); } catch { /* redan stoppad */ } }
+export function lyssna({ narHor, narKlar, narFel, narSlut }) {
+  if (!Igenkanning || spelLyssnar) return;
+  const r = new Igenkanning();
+  r.lang = 'sv-SE'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 5;
+  let klar = false;
+  r.onresult = (e) => {
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const gissningar = [...e.results[i]].map((a) => a.transcript.trim()).filter(Boolean);
+      const b = bastaGissning(gissningar);
+      if (!b) continue;
+      if (e.results[i].isFinal) { klar = true; narKlar(b); } else narHor(b);
+    }
+  };
+  r.onerror = (e) => narFel({ 'not-allowed': 'Mikrofonen är inte tillåten', 'service-not-allowed': 'Taligenkänningen är avstängd', 'no-speech': 'Hörde inget', network: 'Rösten kräver nät', 'audio-capture': 'Ingen mikrofon', aborted: null }[e.error] ?? `Fel: ${e.error}`);
+  r.onend = () => { spelLyssnar = null; narSlut(klar); };
+  spelLyssnar = r;
+  window.addEventListener('hashchange', slutaLyssna, { once: true });
+  try { r.start(); } catch (e) { spelLyssnar = null; narFel(`Kunde inte starta: ${e.message}`); narSlut(false); }
 }
