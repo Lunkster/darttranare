@@ -1,12 +1,12 @@
 // Min sida: byta alias och välja vad som visas under spelet (sparas i den här enheten).
-import { write, esc, jag, minns, val } from './lib.js?v=0.13.1';
-import { klubbInloggad, klubbSpelare, loggaInKlubb, KLUBB_APP } from './klubb.js?v=0.13.1';
+import { write, esc, jag, minns, val } from './lib.js?v=0.14.0';
+import { klubbInloggad, klubbSpelare, loggaInKlubb, KLUBB_APP } from './klubb.js?v=0.14.0';
 
 const VAL = [
   ['forslag', 'Utgångsförslag i X01', 'Visar t.ex. T20 T19 D12 när du kan gå ut.'],
   ['detaljer', 'Snitt och pilar under spelet', 'Liten rad med snitt, antal pilar och senaste besök under varje spelare.'],
   ['dubbelfraga', 'Fråga om pilar på dubbel', 'Behövs för utgångsprocenten i statistiken. Utan frågan räknas bara utgångspilen.'],
-  ['rost', 'Röst i cricket, Tre i varje och Pilar mot ett mål', 'En 🎤-knapp uppe till höger: tryck och säg rundans pilar, t.ex. ”trippel tjugo, dubbel sexton, miss”. Fel nummer räknas som miss.'],
+  ['rost', 'Röst i cricket, Tre i varje och Pilar mot ett mål', 'Tryck på 🎤 uppe till höger när omgången börjar. Appen lyssnar sedan tills den är slut. Säg pilarna, t.ex. ”trippel tjugo, dubbel sexton, miss”, eller ”ångra”. Fel nummer räknas som miss.'],
 ];
 
 export function renderJag(el, alla, nyttNamn) {

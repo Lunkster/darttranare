@@ -1,6 +1,18 @@
 // Attrapp för Supabase (PostgREST + auth) i minnet – testerna rör aldrig riktiga databasen.
 // Ersätter window.fetch innan appen laddas. Påhittade spelare. Vyerna räknas med samma regler som i SQL.
-import { ovningSumma, traff, mult, nummer, catchSumma } from '../spel.js?v=0.13.1';
+import { ovningSumma, traff, mult, nummer, catchSumma } from '../spel.js?v=0.14.0';
+
+// Taligenkänningen: testet säger saker med rost.sag(...) och avslutar sessioner med rost.slut(fel)
+export const rost = { aktiv: null, starter: 0,
+  sag(text, isFinal = true) { const r = this.aktiv; if (!r) return false; r.onresult({ resultIndex: r.n, results: Object.assign([], { [r.n]: Object.assign([{ transcript: text }], { isFinal }), length: r.n + 1 }) }); if (isFinal) r.n++; return true; },
+  slut(error) { const r = this.aktiv; if (!r) return; this.aktiv = null; if (error) r.onerror({ error }); r.onend(); } };
+if (new URLSearchParams(location.search).has('flode')) {
+  globalThis.SpeechRecognition = class {
+    start() { if (rost.aktiv) throw new Error('redan igång'); this.n = 0; rost.aktiv = this; rost.starter++; }
+    abort() { if (rost.aktiv === this) { rost.aktiv = null; setTimeout(() => this.onend()); } }
+    stop() { this.abort(); }
+  };
+}
 
 export const KOD = 'kod123';
 export const EPOST = 'anna@exempel.se';

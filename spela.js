@@ -1,11 +1,11 @@
 // Starta och spela: X01, cricket och övningar. Pågående spel sparas lokalt efter varje kast,
 // färdiga legs/övningar läggs i offlinekön och skickas med spara_spel.
-import { esc, fmt, proc, minns, fraga as fragaRuta, uuid, write, rpc, api, laggIKo, skickaKo, ko, tid, jag, val } from './lib.js?v=0.13.1';
+import { esc, fmt, proc, minns, fraga as fragaRuta, uuid, write, rpc, api, laggIKo, skickaKo, ko, tid, jag, val } from './lib.js?v=0.14.0';
 import {
   TYPER, besok, fragaDubbel, utgang, kanGaUt, x01Snitt, plan, knappar, ovningSumma, ovningSlut,
   cricketLage, CRICKET, marksText, segText, malText, traff, sdtText, CATCH_MAL, catchPoang, catchSumma, TRE_MAL, treLage, treUtfall, nummer,
-} from './spel.js?v=0.13.1';
-import { harRost, lyssnar, lyssna, slutaLyssna, visaTolkat } from './rost.js?v=0.13.1';
+} from './spel.js?v=0.14.0';
+import { harRost, lyssnar, lyssna, slutaLyssna, pausaLyssna, visaTolkat } from './rost.js?v=0.14.0';
 
 let app = null;
 let inmatning = '';      // X01: siffror som skrivits in
@@ -213,6 +213,7 @@ async function synkSteg() {
     if (!rad) {   // avbruten (eller avslutad) av motspelaren
       if (nu2.klar?.match) return;
       minns('pagaende', null);
+      slutaLyssna();
       app.innerHTML = `<div class="card"><h1>Matchen avbröts</h1><p class="muted">Motspelaren avbröt matchen. Legs som spelats klart är sparade.</p>
         <p class="rad">${s.turnering ? `<a class="btn primar" href="#/turnering/${s.turnering.id}">Till ${esc(s.turnering.namn)}</a>` : '<a class="btn primar" href="#/">Till startsidan</a>'}</p></div>`;
       document.body.classList.remove('spelar');
@@ -244,10 +245,13 @@ export function renderSpel(el) {
   // Pågående spel fyller skärmen utan scroll (Henrik 2026-11-22); resultatsidan scrollar som vanligt
   document.body.classList.toggle('spelar', !pagaende()?.klar);
   rostKnapp();
+  // Rösten slutar själv när spelet är slut; mellan två leg i samma match vilar den bara
+  const efter = pagaende();
+  if (!efter || fardigt(efter)) slutaLyssna(); else pausaLyssna(!!efter.klar);
 }
 
-// ------------------------------------------------------------ Röst (v0.13.1, tillval på Min sida)
-// Mikrofonknappen i spelhuvudet. Det man säger trycks in på spelets egna knappar, så alla regler gäller som vanligt.
+// ------------------------------------------------------------ Röst (v0.13.1, hela omgången v0.14, tillval på Min sida)
+// Mikrofonknappen i spelhuvudet: ett tryck, sedan lyssnar appen tills spelet är slut. Det man säger trycks in på spelets egna knappar, så alla regler gäller som vanligt.
 // Ett kast som inte finns bland knapparna (fel nummer) blir miss. Högst rundans återstående pilar matas in.
 const ROSTSPEL = ['cricket', 'treivarje', 'scoring'];
 const rostKan = (s) => val('rost') && harRost && s && !s.klar && ROSTSPEL.includes(s.typ);
@@ -280,23 +284,27 @@ export function rostMata(tolkat) {
   }
   return inmatat;
 }
+const minTur = () => !!app.querySelector('[data-seg]');
 function rostKnapp() {
   const s = pagaende(), h = app?.querySelector('.huvudknappar');
   if (!rostKan(s) || !h) return;
-  h.insertAdjacentHTML('afterbegin', `<button class="btn liten mikknapp${lyssnar() ? ' lyssnar' : ''}" id="mik" type="button" aria-label="Säg pilarna">🎤</button>`);
+  h.insertAdjacentHTML('afterbegin', `<button class="btn liten mikknapp${lyssnar() ? ' lyssnar' : ''}" id="mik" type="button" aria-label="Lyssna hela omgången" aria-pressed="${lyssnar()}">🎤</button>`);
   app.querySelector('#mik').onclick = () => {
-    if (lyssnar()) { slutaLyssna(); return; }
+    if (lyssnar()) { slutaLyssna(); rostKvitto('Slutar lyssna'); return; }
     lyssna({
-      narHor: (b) => rostKvitto(`”${b.text}”`, 'hor'),
+      narHor: (b) => minTur() && rostKvitto(`”${b.text}”`, 'hor'),
       narKlar: (b) => {
+        if (!minTur()) return;   // på distans: motspelaren kastar
         const inmatat = rostMata(b.tolkat);
         rostKvitto(inmatat.length ? `”${b.text}” → ${inmatat.join(' · ')}` : `”${b.text}” – inga pilar`, inmatat.length ? 'ok' : 'fel');
       },
-      narFel: (t) => t && rostKvitto(t, 'fel'),
-      narSlut: (fick) => { if (!fick && document.querySelector('#rostkvitto.hor')) rostKvitto(''); app.querySelector('#mik')?.classList.remove('lyssnar'); },
+      // Prat runt tavlan matas inte in. Fanns det ett kast i det visas att det inte räknades, annars är appen tyst.
+      narPrat: (b) => { if (minTur() && b.tolkat.some((x) => x.seg)) rostKvitto(`”${b.text}” – räknas inte, säg bara pilarna`, 'fel'); else if (document.querySelector('#rostkvitto.hor')) rostKvitto(''); },
+      narFel: (t) => rostKvitto(t, 'fel'),
+      narAv: () => { app.querySelector('#mik')?.classList.remove('lyssnar'); if (document.querySelector('#rostkvitto.hor')) rostKvitto(''); },
     });
     app.querySelector('#mik')?.classList.add('lyssnar');
-    rostKvitto('Lyssnar …', 'hor');
+    rostKvitto('Lyssnar hela omgången', 'ok');
   };
 }
 const rita = () => renderSpel(app);

@@ -1,6 +1,6 @@
 // Röst (prov, v0.13): tolka det man säger till kast, och en provsida (#/rostprov) för att se om webbläsarens
-// taligenkänning fungerar på iPaden – i Safari och från hemskärmen (Henrik 2026-12-21). Spelen använder den inte än.
-import { esc } from './lib.js?v=0.13.1';
+// taligenkänning fungerar på iPaden – i Safari och från hemskärmen (Henrik 2026-12-21).
+import { esc } from './lib.js?v=0.14.0';
 
 // ---------- tolka (testas i tests/logik.html) ----------
 // Ordförrådet: de ord man väntas säga, med varianter och vanliga felhörningar från taligenkänningen.
@@ -66,6 +66,7 @@ export function ratta(w) {
 // Text från taligenkänningen → lista av {seg: 'T20'|'D16'|'S5'|'S25'|'D25'|'M'} eller {tal: 180} eller {kommando: 'angra'}.
 // Ett tal utan trippel/dubbel/enkel som kan vara ett segment blir enkel (S5); större tal blir {tal} (summa i X01).
 // ut.okanda = antal ord som inte gick att förstå (för att välja bland igenkänningens gissningar).
+// ut.rest = 'trippel'/'dubbel'/'enkel' som sades sist utan nummer (numret kan komma i nästa yttrande), annars null.
 export function tolka(text) {
   const ut = [];
   ut.okanda = 0;
@@ -98,6 +99,7 @@ export function tolka(text) {
     else ut.push({ tal: n });
     mult = null;
   }
+  ut.rest = { 1: 'enkel', 2: 'dubbel', 3: 'trippel' }[mult] ?? null;
   return ut;
 }
 // Bland igenkänningens gissningar: den som ger flest kast och minst okänt (vid lika: den igenkänningen tror mest på, alltså först)
@@ -186,28 +188,103 @@ export function renderRostprov(el) {
   window.addEventListener('hashchange', stoppa, { once: true });
 }
 
-// ---------- i spelet (v0.13.1) ----------
-// Tryck på mikrofonen, säg rundans pilar. Under tiden visas det som hörs; när man tystnar skickas tolkningen till narKlar.
+// ---------- i spelet (v0.14: lyssnar hela omgången) ----------
+// Ett tryck på mikrofonen startar ett pass som pågår tills spelet är slut, man lämnar spelvyn eller trycker igen.
+// Chrome från 159 håller en session öppen över pauser och skickar varje yttrande för sig. Äldre Chrome på Android
+// märker även halva gissningar som färdiga i det läget, och Safari är osäker – där startas en ny session efter varje yttrande.
 export const harRost = !!Igenkanning;
-let spelLyssnar = null;
-export const lyssnar = () => !!spelLyssnar;
-export function slutaLyssna() { try { spelLyssnar?.stop(); } catch { /* redan stoppad */ } }
-export function lyssna({ narHor, narKlar, narFel, narSlut }) {
-  if (!Igenkanning || spelLyssnar) return;
-  const r = new Igenkanning();
-  r.lang = 'sv-SE'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 5;
-  let klar = false;
+const OPPEN_SESSION = Number(navigator.userAgent.match(/Chrome\/(\d+)/)?.[1] ?? 0) >= 159;
+const STOPPFEL = { 'not-allowed': 'Mikrofonen är inte tillåten', 'service-not-allowed': 'Taligenkänningen är avstängd', 'audio-capture': 'Ingen mikrofon', 'language-not-supported': 'Svenska stöds inte här' };
+const MAX_MISSLYCKADE = 6;   // så många sessioner i rad som dör direkt innan vi ger upp
+const REST_MS = 4000;        // "trippel" … paus … "tjugo" hör ihop om det kommer inom den tiden
+
+// Mikrofonen hör också prat runt tavlan. Bara yttranden där varje ord går att förstå räknas, och bara
+// "ångra"/"backa" tar bort en pil ("fel" och "tillbaka" sägs för ofta i vanligt prat).
+export const arKast = (b) => b.tolkat.length > 0 && b.tolkat.okanda === 0
+  && b.tolkat.some((x) => x.seg || x.kommando)
+  && (!b.tolkat.some((x) => x.kommando) || /ångr|backa/i.test(b.text));
+
+let pass = null;   // { cb, r, timer, paus, misslyckade, rest, restTid }
+export const lyssnar = () => !!pass;
+
+// Skärmen får inte släckas medan man bara pratar med appen
+let vakenlas = null;
+async function hallVaken() {
+  if (vakenlas || !navigator.wakeLock) return;
+  try {
+    const las = await navigator.wakeLock.request('screen');
+    if (!pass) { las.release(); return; }
+    vakenlas = las;
+    las.addEventListener('release', () => { if (vakenlas === las) vakenlas = null; });
+  } catch { /* stöds inte eller nekas – rösten fungerar ändå */ }
+}
+
+function stangSession(p) {
+  clearTimeout(p.timer);
+  const { r } = p;
+  p.r = null; p.rest = null;
+  try { r?.abort(); } catch { /* redan stoppad */ }
+}
+export function slutaLyssna() {
+  const p = pass;
+  if (!p) return;
+  pass = null;
+  stangSession(p);
+  vakenlas?.release().catch(() => {}); vakenlas = null;
+  p.cb.narAv();
+}
+// Mellan två leg: mikrofonen vilar men passet lever kvar
+export function pausaLyssna(paus) {
+  if (!pass || pass.paus === paus) return;
+  pass.paus = paus;
+  if (paus) stangSession(pass); else startaSession();
+}
+export function lyssna(cb) {
+  if (!Igenkanning || pass) return;
+  pass = { cb, r: null, timer: null, paus: false, misslyckade: 0, rest: null, restTid: 0 };
+  hallVaken();
+  startaSession();
+}
+window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#/spel')) slutaLyssna(); });
+document.addEventListener('visibilitychange', () => {
+  if (!pass) return;
+  if (document.hidden) stangSession(pass); else { hallVaken(); startaSession(); }
+});
+
+function startaSession() {
+  const p = pass;
+  if (!p || p.r || p.paus || document.hidden) return;
+  clearTimeout(p.timer);
+  const r = new Igenkanning(), start = Date.now(), klara = new Set();
+  let fel = null, horde = false;
+  r.lang = 'sv-SE'; r.interimResults = true; r.continuous = OPPEN_SESSION; r.maxAlternatives = 5;
   r.onresult = (e) => {
     for (let i = e.resultIndex; i < e.results.length; i++) {
-      const gissningar = [...e.results[i]].map((a) => a.transcript.trim()).filter(Boolean);
+      if (p.r !== r) return;   // stoppad eller pausad, t.ex. av pilen som avslutade spelet
+      if (klara.has(i)) continue;
+      const rest = p.rest && Date.now() - p.restTid < REST_MS ? `${p.rest} ` : '';
+      const gissningar = [...e.results[i]].map((a) => a.transcript.trim()).filter(Boolean).map((t) => rest + t);
       const b = bastaGissning(gissningar);
       if (!b) continue;
-      if (e.results[i].isFinal) { klar = true; narKlar(b); } else narHor(b);
+      horde = true;
+      if (!e.results[i].isFinal) { if (arKast(b)) p.cb.narHor(b); continue; }
+      klara.add(i);
+      p.rest = b.tolkat.okanda === 0 ? b.tolkat.rest : null; p.restTid = Date.now();
+      if (arKast(b)) p.cb.narKlar(b); else p.cb.narPrat(b);
     }
   };
-  r.onerror = (e) => narFel({ 'not-allowed': 'Mikrofonen är inte tillåten', 'service-not-allowed': 'Taligenkänningen är avstängd', 'no-speech': 'Hörde inget', network: 'Rösten kräver nät', 'audio-capture': 'Ingen mikrofon', aborted: null }[e.error] ?? `Fel: ${e.error}`);
-  r.onend = () => { spelLyssnar = null; narSlut(klar); };
-  spelLyssnar = r;
-  window.addEventListener('hashchange', slutaLyssna, { once: true });
-  try { r.start(); } catch (e) { spelLyssnar = null; narFel(`Kunde inte starta: ${e.message}`); narSlut(false); }
+  r.onerror = (e) => { fel = e.error; };
+  r.onend = () => {
+    if (p.r !== r) return;
+    p.r = null;
+    if (STOPPFEL[fel]) { slutaLyssna(); p.cb.narFel(STOPPFEL[fel]); return; }
+    nasta(horde || fel === 'no-speech' || (fel !== 'network' && Date.now() - start > 2000));
+  };
+  const nasta = (gickBra) => {
+    p.misslyckade = gickBra ? 0 : p.misslyckade + 1;
+    if (p.misslyckade >= MAX_MISSLYCKADE) { slutaLyssna(); p.cb.narFel(fel === 'network' ? 'Rösten kräver nät' : 'Rösten stannade – tryck på 🎤 igen'); return; }
+    p.timer = setTimeout(startaSession, p.misslyckade ? Math.min(250 * 2 ** p.misslyckade, 4000) : 150);
+  };
+  p.r = r;
+  try { r.start(); } catch { p.r = null; nasta(false); }
 }

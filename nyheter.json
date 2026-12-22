@@ -1,5 +1,11 @@
 [
  {
+  "datum": "2026-12-22",
+  "punkter": [
+   "**Rösten lyssnar hela omgången:** tryck på 🎤 en gång när omgången börjar, så lyssnar appen tills den är slut – säg pilarna när du har kastat. Prat runt tavlan räknas inte, och ett nytt tryck stänger av. Slå på rösten på Min sida. (v0.14.0)"
+  ]
+ },
+ {
   "datum": "2026-12-21",
   "punkter": [
    "**Röst i spelen:** slå på *Röst i cricket, Tre i varje och Pilar mot ett mål* på Min sida. Då finns en 🎤 uppe till höger: tryck och säg rundans pilar, t.ex. *trippel tjugo, dubbel sexton, miss*, eller *ångra*. Det appen hörde visas högst upp. Ett nummer som inte går att träffa just nu räknas som miss. (v0.13.1)",

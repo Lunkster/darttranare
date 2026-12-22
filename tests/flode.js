@@ -1,9 +1,9 @@
 // Hela flödet mot attrappen: inloggning, X01 med bust och utgång, ogiltig poäng, Bob's 27, solocricket med ångra,
 // offline-kö, historik med ta bort och statistik. Kör: tests/attrapp.html?flode – slutar med "fel: 0".
-import { db, KOD, EPOST, klubb } from './attrapp.js?v=0.13.1';
-import { ko, minns } from '../lib.js?v=0.13.1';
-import { rostMata } from '../spela.js?v=0.13.1';
-import { tolka } from '../rost.js?v=0.13.1';
+import { db, KOD, EPOST, klubb, rost } from './attrapp.js?v=0.14.0';
+import { ko, minns } from '../lib.js?v=0.14.0';
+import { rostMata } from '../spela.js?v=0.14.0';
+import { tolka } from '../rost.js?v=0.14.0';
 
 const ut = document.getElementById('testut');
 let fel = 0;
@@ -149,6 +149,29 @@ try {
   kolla('röst: på 2 med en träff, fjärde pilen ej inmatad', text('.malvy .mal') === '2' && document.querySelectorAll('.treprickar .full').length === 1 && text('.malvy .summa') === '3 pilar', `${text('.malvy .mal')} ${document.querySelectorAll('.treprickar .full').length} ${text('.malvy .summa')}`);
   kolla('röst: ångra', rostMata(tolka('ångra ångra ångra')).length === 3 && text('.malvy .mal') === '1' && text('.malvy .summa') === '0 pilar', text('.malvy .summa'));
   kolla('röst: mikrofonen ryms utan scroll', ingenScroll());
+  // Lyssnar hela omgången (v0.14): ett tryck, flera yttranden och sessioner, prat räknas inte
+  const summa = () => text('.malvy .summa');
+  await klick('#mik');
+  kolla('lyssnar: ett tryck startar', !!rost.aktiv && $('#mik').classList.contains('lyssnar'));
+  rost.sag('trippel ett'); await vanta(); rost.sag('enkel två'); await vanta();
+  kolla('lyssnar: två yttranden utan nytt tryck', summa() === '2 pilar' && text('.malvy .mal') === '2' && $('#mik').classList.contains('lyssnar'), summa());
+  rost.sag('ska vi ta en öl efter fem'); await vanta();
+  kolla('lyssnar: prat matas inte in', summa() === '2 pilar' && text('#rostkvitto').includes('räknas inte'), text('#rostkvitto'));
+  rost.sag('det var fel'); rost.sag('fel'); await vanta();
+  kolla('lyssnar: "fel" ångrar inte', summa() === '2 pilar', summa());
+  let starter = rost.starter; rost.slut('no-speech'); await vanta(400);
+  kolla('lyssnar: startar om efter tystnad', rost.starter === starter + 1 && !!rost.aktiv && $('#mik').classList.contains('lyssnar'));
+  rost.sag('dubbel'); rost.slut(); await vanta(400); rost.sag('två'); await vanta();
+  kolla('lyssnar: "dubbel" paus "två" blir D2', summa() === '3 pilar' && text('.malvy .mal') === '3', `${summa()} ${text('.malvy .mal')}`);
+  rost.sag('ångra ångra ångra'); await vanta();
+  kolla('lyssnar: ångra', summa() === '0 pilar', summa());
+  await klick('#mik'); await vanta(400);
+  kolla('lyssnar: nytt tryck stänger av', !rost.aktiv && !$('#mik').classList.contains('lyssnar'));
+  await klick('#mik'); rost.slut('not-allowed'); await vanta(400);
+  kolla('lyssnar: nekad mikrofon stänger av', !rost.aktiv && !$('#mik').classList.contains('lyssnar') && text('#rostkvitto').includes('inte tillåten'));
+  await klick('#mik'); await ga('#/');
+  kolla('lyssnar: slutar när man lämnar spelet', !rost.aktiv); await ga('#/spel');
+  kolla('lyssnar: startar inte själv igen', !rost.aktiv && !$('#mik').classList.contains('lyssnar'));
   minns('installningar', forreVal); await ga('#/'); await ga('#/spel');
   await klick('[data-seg="T1"]');
   kolla('T1 → nästa pil på 2', text('.malvy .mal') === '2', text('.malvy .mal'));
@@ -168,6 +191,19 @@ try {
   const tre = db.spel.find((s) => s.typ === 'treivarje');
   kolla('Tre i varje sparat: 26 pilar', tre?.pilar.length === 26 && tre.pilar[1].mal === '2' && tre.pilar[25].mal === '25' && tre.pilar[3].runda === 2 && text('h2').includes('26 pilar'), text('h2'));
 
+  // Lyssnar hela omgången: cricket först till 2 legs – vilar mellan legen, slutar när matchen är slut
+  await klick(knapp('Spara och avsluta')); minns('installningar', { ...(forreVal ?? {}), rost: true });
+  await ga('#/ny'); await klick('[data-typ="cricket"]'); await klick('[data-inst="forst_till"] [data-v="2"]'); await klick('#starta');
+  const setBo = document.querySelectorAll('table.cricket th.tur').length;
+  const sagLeg = async () => { for (const r of ['trippel tjugo trippel nitton trippel arton', 'trippel sjutton trippel sexton trippel femton', 'bull bull']) { rost.sag(r); await vanta(); } };
+  await klick('#mik'); await sagLeg();
+  kolla('lyssnar: vilar mellan legen', setBo === 1 && !!$('#nasta') && !rost.aktiv, text('h1'));
+  await klick('#nasta'); await vanta(200);
+  kolla('lyssnar: fortsätter i nästa leg', !!rost.aktiv && $('#mik').classList.contains('lyssnar'));
+  await sagLeg(); await vanta(300);
+  kolla('lyssnar: slutar när matchen är slut', !!$('#tillstart') && !rost.aktiv, text('h1'));
+  minns('installningar', forreVal);
+
   // Offline: spel hamnar i kön och skickas när nätet kommer tillbaka
   await klick(knapp('Spara och avsluta')); await ga('#/ny'); await klick('[data-typ="dubbelrunda"]'); await klick('#starta');
   db.offline = true;
@@ -180,11 +216,11 @@ try {
 
   // Historik och ta bort
   await ga('#/historik');
-  kolla('admin ser alla spel, även Bos – men kan inte ta bort det', document.querySelectorAll('details.hrad').length === 8 && $('a[href="#/leg/bo-spel-1"]') && !$('[data-tabort="bo-spel-1"]') && text('#app').includes('du är admin'), String(document.querySelectorAll('details.hrad').length));
+  kolla('admin ser alla spel, även Bos – men kan inte ta bort det', document.querySelectorAll('details.hrad').length === 10 && $('a[href="#/leg/bo-spel-1"]') && !$('[data-tabort="bo-spel-1"]') && text('#app').includes('du är admin'), String(document.querySelectorAll('details.hrad').length));
   kolla('historik visar snitt', text('#app').includes('snitt'));
   await klick(`[data-tabort="${b.id}"]`); await vanta(300);
-  kolla('ta bort eget spel', !db.spel.some((s) => s.id === b.id) && document.querySelectorAll('details.hrad').length === 7);
-  const { rpc } = await import('../lib.js?v=0.13.1');
+  kolla('ta bort eget spel', !db.spel.some((s) => s.id === b.id) && document.querySelectorAll('details.hrad').length === 9);
+  const { rpc } = await import('../lib.js?v=0.14.0');
   let nekad = false; try { await rpc('ta_bort_spel', { sid: 'bo-spel-1' }); } catch { nekad = true; }
   kolla('servern nekar att ta bort Bos spel', nekad && db.spel.some((s) => s.id === 'bo-spel-1'));
   kolla('Annas spel är skapade av Anna', db.spel.filter((s) => s.id !== 'bo-spel-1').every((s) => s.skapad_av === 'u-anna'));
@@ -204,7 +240,7 @@ try {
   db.spel = db.spel.filter((s) => !s.id.startsWith('bobs-'));
   await klick(knapp('Bo')); await vanta(300);
   { // Bo är inte admin: han ser bara spel han själv var med i
-    const { api } = await import('../lib.js?v=0.13.1'), fore = db.inloggad;
+    const { api } = await import('../lib.js?v=0.14.0'), fore = db.inloggad;
     db.inloggad = 'u-bo'; const bos = await api('v_resultat?select=spel_id,spelare_id'); db.inloggad = fore;
     kolla('vanlig spelare ser bara sina egna spel', bos.length > 0 && bos.every((r) => db.spel.find((x) => x.id === r.spel_id)?.spelare.some((p) => p.spelare_id === 2)), String(bos.length));
   }
